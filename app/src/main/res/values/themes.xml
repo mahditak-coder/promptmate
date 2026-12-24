@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PromptMate" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0B0F17</item>
+        <item name="android:colorBackground">#0B0F17</item>
+        <item name="android:statusBarColor">#0B0F17</item>
+        <item name="android:navigationBarColor">#0B0F17</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#7C5CFF</item>
+        <item name="android:textColorPrimary">#F3F5F9</item>
+        <item name="android:textColorSecondary">#95A1B5</item>
+        <item name="android:textColorHint">#6B7689</item>
+        <item name="android:windowActivityTransitions">false</item>
+    </style>
+
+    <style name="Theme.PromptMate.Panel" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.6</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowAnimationStyle">@style/Animation.PromptMate.Panel</item>
+        <item name="android:windowActivityTransitions">false</item>
+        <item name="android:colorAccent">#7C5CFF</item>
+    </style>
+
+    <style name="Animation.PromptMate.Panel" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/panel_in</item>
+        <item name="android:activityOpenExitAnimation">@android:anim/fade_out</item>
+        <item name="android:activityCloseEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/panel_out</item>
+    </style>
+</resources>
