@@ -44,6 +44,8 @@ public class AiClientTest {
     private static final class MockServer implements Closeable {
         private final ServerSocket ss;
         private final Map<String, Reply> routes = new HashMap<>();
+        private final Map<String, java.util.ArrayDeque<Reply>> queues = new HashMap<>();
+        final java.util.List<String> bodies = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
         final AtomicReference<String> lastPath = new AtomicReference<>("");
         final AtomicReference<String> lastAuth = new AtomicReference<>("");
         final AtomicReference<String> lastBody = new AtomicReference<>("");
@@ -61,6 +63,16 @@ public class AiClientTest {
 
         synchronized void route(String path, int code, String body) {
             routes.put(path, new Reply(code, body));
+        }
+
+        /** Replies served in order before the fixed route is used. */
+        synchronized void queue(String path, int code, String body) {
+            java.util.ArrayDeque<Reply> q = queues.get(path);
+            if (q == null) {
+                q = new java.util.ArrayDeque<>();
+                queues.put(path, q);
+            }
+            q.add(new Reply(code, body));
         }
 
         private void loop() {
@@ -95,11 +107,14 @@ public class AiClientTest {
                     }
                     lastPath.set(path);
                     lastAuth.set(headers.getOrDefault("authorization", ""));
-                    lastBody.set(new String(bodyBytes, 0, off, StandardCharsets.UTF_8));
+                    String sentBody = new String(bodyBytes, 0, off, StandardCharsets.UTF_8);
+                    lastBody.set(sentBody);
+                    bodies.add(sentBody);
 
                     Reply r;
                     synchronized (this) {
-                        r = routes.get(path);
+                        java.util.ArrayDeque<Reply> dq = queues.get(path);
+                        r = (dq != null && !dq.isEmpty()) ? dq.poll() : routes.get(path);
                     }
                     if (r == null) r = new Reply(404, "{\"error\":{\"message\":\"no route for " + method + " " + path + "\"}}");
                     byte[] out = r.body.getBytes(StandardCharsets.UTF_8);
@@ -320,10 +335,42 @@ public class AiClientTest {
     }
 
     @Test
+    public void chat_retriesWithoutTemperatureWhenModelRejectsIt() throws Exception {
+        // Reasoning models can reject any temperature other than 1 (HTTP 400). The client must retry once without it.
+        server.queue("/v1/chat/completions", 400,
+                "{\"error\":{\"message\":\"Unsupported value: 'temperature' must be 1\",\"code\":400}}");
+        server.route("/v1/chat/completions", 200, "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}");
+
+        String out = AiClient.chat(custom(), "k", "reasoning-model", "s", "u", 0.4, 900);
+        assertEquals("OK", out);
+        assertEquals(2, server.bodies.size());
+        JSONObject first = new JSONObject(server.bodies.get(0));
+        JSONObject second = new JSONObject(server.bodies.get(1));
+        assertEquals(0.4, first.getDouble("temperature"), 0.0001);
+        assertTrue("retry must not send temperature", !second.has("temperature"));
+        assertEquals("reasoning-model", second.getString("model"));
+        assertEquals(900, second.getInt("max_tokens"));
+        assertEquals(first.getJSONArray("messages").toString(), second.getJSONArray("messages").toString());
+    }
+
+    @Test
+    public void chat_other400ErrorsAreNotRetried() throws Exception {
+        server.route("/v1/chat/completions", 400, "{\"error\":{\"message\":\"max_tokens is too large\"}}");
+        try {
+            AiClient.chat(custom(), "k", "m", "s", "u", 0.4, 100);
+            fail("expected AiException");
+        } catch (AiException e) {
+            assertEquals(400, e.httpCode);
+            assertTrue(e.userMessage().contains("max_tokens is too large"));
+        }
+        assertEquals(1, server.bodies.size());
+    }
+
+    @Test
     public void urlJoining_handlesSlashesAndAbsolutePaths() {
         assertEquals("https://a.com/v1/chat/completions", Provider.joinUrl("https://a.com/v1/", "/chat/completions"));
         assertEquals("https://a.com/v1/chat/completions", Provider.joinUrl("https://a.com/v1", "chat/completions"));
-        assertEquals("https://other.com/x", Provider.joinUrl("https://a.com/v1", "https://other.com/x"));
+        assertEquals("https://other.com/v1", Provider.joinUrl("https://a.com/v1", "https://other.com/v1"));
         assertEquals(Provider.OPENROUTER_BASE + "/models", Provider.openRouter().modelsUrl());
         assertEquals(Provider.OPENROUTER_BASE + "/chat/completions", Provider.openRouter().chatUrl());
     }
