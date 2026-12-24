@@ -3,6 +3,7 @@ package ir.promptmate.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -170,7 +171,7 @@ public class SettingsActivity extends Activity {
         priv.addView(note, withTop(dp(12)));
         content.addView(priv, withTop(dp(10)));
 
-        TextView about = Ui.text(this, "PromptMate نسخه 1.0.0 — ابزار شخصی، بدون حساب کاربری و بدون سرور", 11.5f, Ui.HINT, false);
+        TextView about = Ui.text(this, "PromptMate نسخه 1.0.1 — ابزار شخصی، بدون حساب کاربری و بدون سرور", 11.5f, Ui.HINT, false);
         about.setGravity(android.view.Gravity.CENTER);
         content.addView(about, withTop(dp(20)));
     }
