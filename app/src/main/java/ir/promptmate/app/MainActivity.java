@@ -86,7 +86,8 @@ public class MainActivity extends Activity implements PromptPanelView.Host {
     private View buildHeader() {
         LinearLayout header = Ui.row(this);
         header.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        header.setPadding(dp(16), dp(14), dp(16), dp(8));
+        header.setBackground(Ui.headerWash(this));
+        header.setPadding(dp(18), dp(18), dp(18), dp(16));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_bubble);
@@ -94,17 +95,19 @@ public class MainActivity extends Activity implements PromptPanelView.Host {
         GradientDrawable bg = Ui.gradient(Ui.ACCENT, Ui.ACCENT2, this, 500);
         bg.setShape(GradientDrawable.OVAL);
         logo.setBackground(bg);
-        logo.setPadding(dp(6), dp(6), dp(6), dp(6));
-        header.addView(logo, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        logo.setPadding(dp(7), dp(7), dp(7), dp(7));
+        header.addView(logo, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView t = Ui.text(this, "PromptMate", 21, Ui.TEXT, true);
-        TextView s = Ui.text(this, "دستیار شخصی پرامپت‌نویسی", 12, Ui.MUTED, false);
+        TextView t = Ui.text(this, "PromptMate", 22, Ui.TEXT, true);
+        TextView s = Ui.text(this, "دستیار شخصی پرامپت‌نویسی", 12.5f, Ui.MUTED, false);
+        LinearLayout.LayoutParams stlp = Ui.lpMatchWrap();
+        stlp.topMargin = dp(3);
         titles.addView(t);
-        titles.addView(s);
+        titles.addView(s, stlp);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.setMarginStart(dp(10));
+        tlp.setMarginStart(dp(11));
         header.addView(titles, tlp);
 
         View spacer = new View(this);
@@ -113,7 +116,7 @@ public class MainActivity extends Activity implements PromptPanelView.Host {
         TextView settings = Ui.pill(this, "تنظیمات", false);
         settings.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
         settings.setCompoundDrawablePadding(dp(6));
-        settings.setPadding(dp(12), dp(9), dp(12), dp(9));
+        settings.setPadding(dp(13), dp(9), dp(13), dp(9));
         settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         header.addView(settings);
         return header;
@@ -204,13 +207,13 @@ public class MainActivity extends Activity implements PromptPanelView.Host {
                 bubbleStatus.setTextColor(Ui.OK);
             }
             bubbleToggle.setText("غیرفعال کردن آیکون شناور");
-            bubbleToggle.setBackground(Ui.ripple(Ui.outlined(0x22FF5D6C, 0x80FF5D6C, this, 16)));
+            bubbleToggle.setBackground(Ui.ripple(Ui.outlined(Ui.DANGER_SOFT, Ui.DANGER_STROKE, this, 18)));
             bubbleToggle.setTextColor(Ui.DANGER);
         } else {
             bubbleStatus.setText("غیرفعال");
             bubbleStatus.setTextColor(Ui.MUTED);
             bubbleToggle.setText("فعال‌سازی آیکون شناور");
-            bubbleToggle.setBackground(Ui.ripple(Ui.gradient(Ui.ACCENT, Ui.ACCENT_BLUE, this, 16)));
+            bubbleToggle.setBackground(Ui.ripple(Ui.gradient(Ui.ACCENT, Ui.ACCENT_BLUE, this, 18)));
             bubbleToggle.setTextColor(0xFFFFFFFF);
         }
         bubbleRestore.setVisibility(hidden ? View.VISIBLE : View.GONE);
