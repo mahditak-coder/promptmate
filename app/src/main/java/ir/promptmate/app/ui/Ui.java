@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
@@ -24,24 +25,39 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/** Small visual toolkit. The whole UI is built in code to keep the APK tiny and fast. */
+/**
+ * Design system and visual toolkit. The whole UI is built in code to keep the APK tiny and fast.
+ *
+ * Tokens: 4dp spacing grid, 3 radius levels (14 fields, 18-20 buttons/pills, 26-28 cards),
+ * one accent gradient (violet to blue), 4 text colors (text, muted, hint, accent).
+ */
 public final class Ui {
     private Ui() {
     }
 
-    public static final int BG = 0xFF0B0F17;
-    public static final int SURFACE = 0xFF141A26;
-    public static final int SURFACE2 = 0xFF1C2434;
-    public static final int STROKE = 0xFF2A3446;
-    public static final int TEXT = 0xFFF3F5F9;
-    public static final int MUTED = 0xFF95A1B5;
-    public static final int HINT = 0xFF6B7689;
-    public static final int ACCENT = 0xFF7C5CFF;
-    public static final int ACCENT_BLUE = 0xFF4F8BFF;
+    // ---------------------------------------------------------------- colors
+
+    public static final int BG = 0xFF090D15;
+    public static final int SURFACE = 0xFF111827;
+    public static final int SURFACE2 = 0xFF192233;
+    public static final int STROKE = 0xFF263246;
+    public static final int STROKE_SOFT = 0xFF1D2739;
+    public static final int TEXT = 0xFFF4F6FB;
+    public static final int MUTED = 0xFF9AA7BC;
+    public static final int HINT = 0xFF6C7990;
+    public static final int ACCENT = 0xFF7B61FF;
+    public static final int ACCENT_BLUE = 0xFF3F8CFF;
     public static final int ACCENT2 = 0xFF19C3E6;
-    public static final int DANGER = 0xFFFF5D6C;
-    public static final int OK = 0xFF2ED49A;
-    public static final int WARN = 0xFFFFB454;
+    public static final int ACCENT_SOFT = 0xFF232447;
+    public static final int ACCENT_TEXT = 0xFFC9C0FF;
+    public static final int DANGER = 0xFFFF6B7A;
+    public static final int DANGER_SOFT = 0x1FFF6B7A;
+    public static final int DANGER_STROKE = 0x66FF6B7A;
+    public static final int OK = 0xFF35D6A4;
+    public static final int OK_SOFT = 0x1F35D6A4;
+    public static final int WARN = 0xFFFFB65C;
+
+    // ---------------------------------------------------------------- shapes
 
     public static int dp(Context c, float v) {
         return Math.round(c.getResources().getDisplayMetrics().density * v);
@@ -68,8 +84,26 @@ public final class Ui {
     }
 
     public static Drawable ripple(Drawable content) {
-        return new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), content, null);
+        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), content, null);
     }
+
+    /** Soft top fade used behind the home header. */
+    public static Drawable headerWash(Context c) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xFF151C33, 0xFF0D1220, BG});
+        g.setShape(GradientDrawable.RECTANGLE);
+        return g;
+    }
+
+    /** Input background that shows a clear accent border while focused. */
+    public static Drawable fieldBg(Context c, int fill, float radiusDp) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_focused}, outlined(fill, ACCENT, c, radiusDp));
+        s.addState(new int[]{}, outlined(fill, STROKE, c, radiusDp));
+        return s;
+    }
+
+    // ------------------------------------------------------------ typography
 
     public static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
@@ -81,12 +115,21 @@ public final class Ui {
         return t;
     }
 
+    /** Small label above or beside a group of controls. */
+    public static TextView overline(Context c, String s) {
+        TextView t = text(c, s, 11, HINT, true);
+        t.setLetterSpacing(0.06f);
+        return t;
+    }
+
     public static TextView badge(Context c, String s, int bg, int fg) {
         TextView t = text(c, s, 11, fg, true);
         t.setBackground(solid(bg, c, 500));
         t.setPadding(dp(c, 9), dp(c, 4), dp(c, 9), dp(c, 4));
         return t;
     }
+
+    // ----------------------------------------------------------------- pills
 
     public static TextView stylePill(TextView tv, boolean selected, Context c) {
         tv.setBackground(ripple(selected ? gradient(ACCENT, ACCENT_BLUE, c, 500)
@@ -104,19 +147,37 @@ public final class Ui {
         return tv;
     }
 
+    /** Quiet segmented chip: selected = soft accent fill + accent text, no heavy gradient. */
+    public static TextView seg(Context c, String label, boolean selected) {
+        TextView tv = text(c, label, 12.5f, selected ? ACCENT_TEXT : MUTED, selected);
+        tv.setGravity(Gravity.CENTER);
+        tv.setPadding(dp(c, 14), dp(c, 7), dp(c, 14), dp(c, 7));
+        styleSeg(tv, selected, c);
+        return tv;
+    }
+
+    public static TextView styleSeg(TextView tv, boolean selected, Context c) {
+        tv.setBackground(ripple(selected ? outlined(ACCENT_SOFT, ACCENT, c, 500) : solid(0x00000000, c, 500)));
+        tv.setTextColor(selected ? ACCENT_TEXT : MUTED);
+        tv.setTypeface(Typeface.create("sans-serif", selected ? Typeface.BOLD : Typeface.NORMAL));
+        return tv;
+    }
+
+    // --------------------------------------------------------------- buttons
+
     public static TextView button(Context c, String label, int kind) {
         // kind: 0 = primary gradient, 1 = secondary, 2 = danger
         TextView tv = text(c, label, 15, TEXT, true);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(c, 16), dp(c, 13), dp(c, 16), dp(c, 13));
+        tv.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
         if (kind == 0) {
-            tv.setBackground(ripple(gradient(ACCENT, ACCENT_BLUE, c, 16)));
+            tv.setBackground(ripple(gradient(ACCENT, ACCENT_BLUE, c, 18)));
             tv.setTextColor(0xFFFFFFFF);
         } else if (kind == 2) {
-            tv.setBackground(ripple(outlined(0x22FF5D6C, 0x80FF5D6C, c, 16)));
+            tv.setBackground(ripple(outlined(DANGER_SOFT, DANGER_STROKE, c, 18)));
             tv.setTextColor(DANGER);
         } else {
-            tv.setBackground(ripple(outlined(SURFACE2, STROKE, c, 16)));
+            tv.setBackground(ripple(outlined(SURFACE2, STROKE, c, 18)));
             tv.setTextColor(TEXT);
         }
         tv.setClickable(true);
@@ -126,13 +187,15 @@ public final class Ui {
 
     public static void setButtonEnabled(TextView b, boolean enabled) {
         b.setEnabled(enabled);
-        b.setAlpha(enabled ? 1f : 0.5f);
+        b.setAlpha(enabled ? 1f : 0.45f);
     }
+
+    // ------------------------------------------------------------- containers
 
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(outlined(SURFACE, STROKE, c, 20));
+        l.setBackground(outlined(SURFACE, STROKE_SOFT, c, 26));
         int p = dp(c, 16);
         l.setPadding(p, p, p, p);
         return l;
@@ -143,6 +206,13 @@ public final class Ui {
         l.setOrientation(LinearLayout.HORIZONTAL);
         l.setGravity(Gravity.CENTER_VERTICAL);
         return l;
+    }
+
+    public static View divider(Context c) {
+        View v = new View(c);
+        v.setBackgroundColor(STROKE_SOFT);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(c, 1))));
+        return v;
     }
 
     public static View space(Context c, int hDp) {
@@ -163,14 +233,22 @@ public final class Ui {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
+    public static LinearLayout.LayoutParams lpTop(int topMarginPx) {
+        LinearLayout.LayoutParams lp = lpMatchWrap();
+        lp.topMargin = topMarginPx;
+        return lp;
+    }
+
+    // ----------------------------------------------------------------- input
+
     public static EditText boxedField(Context c, String hint) {
         EditText e = new EditText(c);
         e.setHint(hint);
         e.setHintTextColor(HINT);
         e.setTextColor(TEXT);
         e.setTextSize(14.5f);
-        e.setBackground(outlined(SURFACE2, STROKE, c, 14));
-        int p = dp(c, 12);
+        e.setBackground(fieldBg(c, SURFACE2, 14));
+        int p = dp(c, 13);
         e.setPadding(p, p, p, p);
         e.setSingleLine(true);
         e.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
@@ -185,6 +263,8 @@ public final class Ui {
         return iv;
     }
 
+    // -------------------------------------------------------------- keyboard
+
     public static void hideKeyboard(View v) {
         InputMethodManager imm = (InputMethodManager) v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
@@ -194,6 +274,8 @@ public final class Ui {
         InputMethodManager imm = (InputMethodManager) v.getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
     }
+
+    // --------------------------------------------------------------- actions
 
     public static void toast(Context c, String msg) {
         Toast.makeText(c, msg, Toast.LENGTH_SHORT).show();
