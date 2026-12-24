@@ -85,11 +85,19 @@ public class FloatingPanelActivity extends Activity implements PromptPanelView.H
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        c.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, this, 26));
+        c.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, this, 28));
         int p = dp(14);
-        c.setPadding(p, dp(11), p, p);
+        c.setPadding(p, dp(10), p, p);
         c.setClickable(true); // consume taps so the window does not close
-        c.setElevation(dp(16));
+        c.setElevation(dp(18));
+
+        // Small drag handle: tells the user this is a sheet, not a full screen.
+        View handle = new View(this);
+        handle.setBackground(Ui.solid(0xFF3A465C, this, 500));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(36), dp(4));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.bottomMargin = dp(10);
+        c.addView(handle, hlp);
 
         LinearLayout header = Ui.row(this);
         header.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
