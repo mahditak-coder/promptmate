@@ -46,7 +46,6 @@
 ```bash
 base64 -d keys/promptmate.jks.b64 > keys/promptmate.jks   # یا از Android Studio استفاده کن
 gradle testReleaseUnitTest
-BASE64... 
 gradle assembleRelease
 ```
 
@@ -90,7 +89,7 @@ app/src/test/java/...        تست‌های JVM برای AiClient و PromptEngi
 
 ## تست‌ها
 
-- ۱۹ تست JVM: ۱۴ تست برای `AiClient` (قالب OpenAI، تشخیص رایگان از pricing، خطاهای 401/403/429، شبکه، تست اتصال، مدل نامعتبر، الحاق URL) و ۵ تست برای `PromptEngine` (زبان، سطح جزئیات، پاک‌سازی خروجی). همه در CI و به‌صورت محلی پاس شدند.
+- ۱۹ تست JVM: ۱۴ تست برای `AiClient` (قالب OpenAI، تشخیص رایگان از pricing، خطاهای 401/403/429، شبکه، تست اتصال، مدل نامعتبر، الحاق URL) و ۵ تست برای `PromptEngine` (زبان، سطح جزئیات، پاک‌سازی خروجی). همه به‌صورت محلی پاس شدند و در CI هم اجرا می‌شوند.
 - آزمایش واقعی با `GET https://openrouter.ai/api/v1/models`: ۴۸۹ مدل دریافت شد؛ `openrouter/free` وجود دارد و برچسب رایگان گرفت؛ کلید نامعتبر پیام 401 قابل‌فهم داد.
 
 ## نکته‌های واقعی و محدودیت‌ها
