@@ -36,9 +36,9 @@ public class PromptEngineTest {
         assertTrue(detailed.contains("DETAILED"));
         assertTrue(detailed.contains("quality criteria"));
 
-        assertEquals(800, PromptEngine.maxTokens(PromptEngine.DETAIL_SHORT));
-        assertEquals(1400, PromptEngine.maxTokens(PromptEngine.DETAIL_BALANCED));
-        assertEquals(2400, PromptEngine.maxTokens(PromptEngine.DETAIL_DETAILED));
+        assertEquals(700, PromptEngine.maxTokens(PromptEngine.DETAIL_SHORT));
+        assertEquals(1300, PromptEngine.maxTokens(PromptEngine.DETAIL_BALANCED));
+        assertEquals(2200, PromptEngine.maxTokens(PromptEngine.DETAIL_DETAILED));
     }
 
     @Test
@@ -47,6 +47,15 @@ public class PromptEngineTest {
         assertTrue(m.contains("برایم یک ایمیل بنویس"));
         assertTrue(m.contains("Output language: فارسی"));
         assertTrue(m.contains("Detail level: کوتاه"));
+    }
+
+    @Test
+    public void systemPrompt_asksForSimpleProfessionalCopyReadyOutput() {
+        String fa = PromptEngine.systemPrompt(PromptEngine.LANG_FA, PromptEngine.DETAIL_BALANCED);
+        assertTrue(fa.contains("copy-paste ready"));
+        assertTrue(fa.contains("short sentences"));
+        assertTrue(fa.contains("Never invent facts"));
+        assertTrue(fa.contains("BALANCED"));
     }
 
     @Test
