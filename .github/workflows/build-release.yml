@@ -36,15 +36,15 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.0.0.apk
-      - name: Upload APK to release v1.0.0
+          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.0.1.apk
+      - name: Upload APK to release v1.0.1
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v1.0.0 dist/PromptMate-v1.0.0.apk --clobber --repo "${{ github.repository }}"
+        run: gh release upload v1.0.1 dist/PromptMate-v1.0.1.apk --clobber --repo "${{ github.repository }}"
       - name: Commit APK to dist
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add dist/PromptMate-v1.0.0.apk
-          git commit -m 'build: add signed APK v1.0.0' || true
+          git add dist/PromptMate-v1.0.1.apk
+          git commit -m 'build: add signed APK v1.0.1' || true
           git push
