@@ -20,6 +20,7 @@ public final class SettingsStore {
     private static final String K_ACTIVE = "active_provider";
     private static final String K_LANG = "language";
     private static final String K_DETAIL = "detail";
+    private static final String K_CLARIFY = "clarify";
     private static final String K_HISTORY = "history";
     private static final String K_BUBBLE_X = "bubble_x";
     private static final String K_BUBBLE_Y = "bubble_y";
@@ -141,6 +142,15 @@ public final class SettingsStore {
 
     public void setDetail(String v) {
         prefs.edit().putString(K_DETAIL, v).apply();
+    }
+
+    /** True when the app may ask short clarifying questions before writing the prompt. */
+    public boolean clarify() {
+        return prefs.getBoolean(K_CLARIFY, true);
+    }
+
+    public void setClarify(boolean v) {
+        prefs.edit().putBoolean(K_CLARIFY, v).apply();
     }
 
     // ---------------------------------------------------------- floating icon

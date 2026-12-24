@@ -16,6 +16,8 @@ public final class PromptEngine {
     public static final String DETAIL_DETAILED = "detailed";
 
     public static final double TEMPERATURE = 0.4;
+    public static final double CLARIFY_TEMPERATURE = 0.2;
+    public static final int CLARIFY_MAX_TOKENS = 600;
 
     private PromptEngine() {
     }
@@ -71,8 +73,9 @@ public final class PromptEngine {
                 + "- When the target AI needs real input (text, data, a file), use a short placeholder in square brackets such as [متن مورد نظر] instead of making it up.\n"
                 + "\n"
                 + "Missing information:\n"
-                + "- If a non-essential detail is missing, choose a sensible default, build it into the prompt as a firm instruction, and add one short line at the end that starts with \"فرض:\" (or \"Assumption:\" in English) only when the assumption really matters.\n"
-                + "- Ask a question ONLY when the request is too ambiguous to produce a useful prompt. In that case output a single short, specific clarifying question in the output language and nothing else.\n"
+                + "- If a non-essential detail is missing, or the user left a question to you, choose a sensible default, build it into the prompt as a firm instruction, and add one short line at the end that starts with \"فرض:\" (or \"Assumption:\" in English) only when the assumption really matters.\n"
+                + "- If the request comes with the user's answers to clarifying questions, treat every answer as a firm requirement and build it into the prompt. Never mention the questions or the answers as a dialog.\n"
+                + "- Never ask the user questions. Always output the final prompt.\n"
                 + "\n"
                 + "Output rules (strict):\n"
                 + "- Output only the final prompt text. No preamble, no explanation, no commentary, no markdown code fences, no # headings, no bold markers, no surrounding quotes, no labels like \"Prompt:\" or \"پرامپت:\".\n"
@@ -88,6 +91,68 @@ public final class PromptEngine {
                 + "\n\nOutput language: " + labelLanguage(language) + "\n"
                 + "Detail level: " + labelDetail(detail) + "\n"
                 + "Write only the final prompt now.";
+    }
+
+    /** Same as userMessage, plus the user's answers to the clarifying questions as firm requirements. */
+    public static String userMessageWithAnswers(String request, String language, String detail,
+                                                java.util.List<Clarification.Answer> answers) {
+        if (answers == null || answers.isEmpty()) return userMessage(request, language, detail);
+        StringBuilder sb = new StringBuilder();
+        sb.append("User request (natural language, may be Persian):\n").append(request.trim()).append("\n\n");
+        sb.append("The user answered these clarifying questions. Treat every answer as a firm requirement:\n");
+        int n = 1;
+        for (Clarification.Answer a : answers) {
+            if (a == null || a.answer == null || a.answer.trim().isEmpty()) continue;
+            sb.append(n++).append(". ").append(a.question == null ? "" : a.question.trim())
+                    .append(" → ").append(a.answer.trim()).append("\n");
+        }
+        sb.append("\nOutput language: ").append(labelLanguage(language)).append("\n");
+        sb.append("Detail level: ").append(labelDetail(detail)).append("\n");
+        sb.append("Write only the final prompt now.");
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------- clarifying step
+
+    /**
+     * System prompt for the first, small step: decide whether the request needs short questions.
+     * The reply must be strict JSON so the app can show the questions as tappable options.
+     */
+    public static String clarifySystemPrompt(String language) {
+        String langRule;
+        if (LANG_EN.equals(language)) {
+            langRule = "Write every question and every option in simple English.";
+        } else if (LANG_AUTO.equals(language)) {
+            langRule = "Write every question and every option in the same language as the user's request.";
+        } else {
+            langRule = "Write every question and every option in simple, everyday Persian (Farsi).";
+        }
+        return "You are a careful prompt engineer. Before the final prompt is written, you check whether the user's request is missing key choices that would make the result generic instead of specific.\n"
+                + "\n"
+                + "Decide:\n"
+                + "- If the request is clear enough to write a good, specific prompt, return needMore = false. This is the normal case for clear requests.\n"
+                + "- Only if key choices are missing (for example: audience, purpose, tone, output format, length, platform or style), return needMore = true with 1 to 3 short questions. Ask the fewest questions that remove the biggest gaps.\n"
+                + "\n"
+                + "Question rules:\n"
+                + "- One decision per question. Max 12 words per question.\n"
+                + "- Give 2 to 4 options per question. Each option is a short, concrete, clearly different choice (max 5 words).\n"
+                + "- Base the options on the user's own request. No generic options such as \"خوب\" or \"حرفه‌ای\".\n"
+                + "- Never ask for facts or text the user must copy from somewhere, and never ask something the request already answers.\n"
+                + "- Do not ask about the output language or the detail level; the app already handles them.\n"
+                + "- " + langRule + "\n"
+                + "\n"
+                + "Output format (strict): return ONLY one JSON object. No markdown, no code fence, no extra text, no comments.\n"
+                + "When questions are needed:\n"
+                + "{\"needMore\": true, \"questions\": [{\"q\": \"question text?\", \"options\": [\"option 1\", \"option 2\", \"option 3\"]}]}\n"
+                + "When the request is clear:\n"
+                + "{\"needMore\": false}";
+    }
+
+    public static String clarifyUserMessage(String request, String language) {
+        return "User request (natural language, may be Persian):\n"
+                + request.trim()
+                + "\n\nLanguage for questions and options: " + labelLanguage(language) + "\n"
+                + "Return only the JSON object now.";
     }
 
     /** Removes wrappers that some models add even when told not to. */
