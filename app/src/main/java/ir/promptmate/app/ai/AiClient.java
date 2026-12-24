@@ -126,22 +126,15 @@ public final class AiClient {
         if (m.isEmpty()) throw new AiException("مدلی انتخاب نشده است. در تنظیمات یک مدل انتخاب کنید.");
         if (userPrompt == null || userPrompt.trim().isEmpty()) throw new AiException("متن درخواست خالی است.");
         String url = Provider.joinUrl(p.baseUrl, p.chatPath);
-        JSONObject body = new JSONObject();
-        try {
-            body.put("model", m);
-            JSONArray messages = new JSONArray();
-            if (systemPrompt != null && !systemPrompt.isEmpty()) {
-                messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
-            }
-            messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
-            body.put("messages", messages);
-            body.put("temperature", temperature);
-            body.put("max_tokens", maxTokens);
-            body.put("stream", false);
-        } catch (Exception e) {
-            throw new AiException("ساخت درخواست ممکن نشد.");
+        Raw r = request("POST", url, p, apiKey,
+                chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, true), CHAT_READ_TIMEOUT_MS);
+        // Some models (for example reasoning models) only accept temperature = 1 and reject any other value
+        // with HTTP 400. In that case send the same request again without the temperature field.
+        if ((r.code == 400 || r.code == 422) && mentionsTemperature(r.body)) {
+            Raw retry = request("POST", url, p, apiKey,
+                    chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, false), CHAT_READ_TIMEOUT_MS);
+            if (retry.code >= 200 && retry.code < 300) r = retry;
         }
-        Raw r = request("POST", url, p, apiKey, body.toString(), CHAT_READ_TIMEOUT_MS);
         if (r.code < 200 || r.code >= 300) throw httpError(r, "ساخت پرامپت");
         try {
             JSONObject root = new JSONObject(r.body);
@@ -158,6 +151,7 @@ public final class AiClient {
             if (msg == null) msg = first;
             String content = readContent(msg.opt("content"));
             if (content == null || content.trim().isEmpty()) {
+                // Some reasoning models put text in "reasoning" or "text" only.
                 content = readContent(msg.opt("reasoning_content"));
             }
             if (content == null || content.trim().isEmpty()) {
@@ -172,6 +166,32 @@ public final class AiClient {
         } catch (Exception e) {
             throw new AiException("پاسخ سرور قابل خواندن نبود.", r.code, snippet(r.body));
         }
+    }
+
+    private static String chatBody(String model, String systemPrompt, String userPrompt,
+                                   double temperature, int maxTokens, boolean withTemperature) throws AiException {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("model", model);
+            JSONArray messages = new JSONArray();
+            if (systemPrompt != null && !systemPrompt.isEmpty()) {
+                messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
+            }
+            messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
+            body.put("messages", messages);
+            if (withTemperature) body.put("temperature", temperature);
+            body.put("max_tokens", maxTokens);
+            body.put("stream", false);
+        } catch (Exception e) {
+            throw new AiException("ساخت درخواست ممکن نشد.");
+        }
+        return body.toString();
+    }
+
+    /** True when the provider rejected the request because of the temperature field. */
+    static boolean mentionsTemperature(String body) {
+        String detail = extractErrorMessage(body);
+        return detail != null && detail.toLowerCase(java.util.Locale.ROOT).contains("temperature");
     }
 
     private static String readContent(Object content) {
