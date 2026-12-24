@@ -52,6 +52,8 @@ public class PromptPanelView extends LinearLayout {
         }
     }
 
+    private static final String COPY_LABEL = "کپی پرامپت";
+
     private final Context ctx;
     private final boolean overlay;
     private final Host host;
@@ -105,62 +107,74 @@ public class PromptPanelView extends LinearLayout {
     // ------------------------------------------------------------------- UI
 
     private void buildUi() {
-        // Model row
-        LinearLayout modelRow = Ui.row(ctx);
-        modelRow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        TextView ml = Ui.text(ctx, "مدل فعال:", 12, Ui.MUTED, false);
-        modelChip = Ui.pill(ctx, "", false);
-        modelChip.setTextSize(12);
+        // Model bar: quiet, one line, tap to change the model in settings.
+        LinearLayout modelBar = Ui.row(ctx);
+        modelBar.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        modelBar.setBackground(Ui.ripple(Ui.outlined(Ui.SURFACE, Ui.STROKE_SOFT, ctx, 16)));
+        modelBar.setPadding(d(12), d(10), d(12), d(10));
+        modelBar.setClickable(true);
+        modelBar.setFocusable(true);
+
+        View dot = new View(ctx);
+        dot.setBackground(Ui.solid(Ui.ACCENT, ctx, 500));
+        modelBar.addView(dot, new LinearLayout.LayoutParams(d(7), d(7)));
+
+        modelChip = Ui.text(ctx, "", 12.5f, Ui.TEXT, true);
         modelChip.setSingleLine(true);
         modelChip.setEllipsize(TextUtils.TruncateAt.END);
-        modelChip.setMaxWidth(d(260));
-        modelChip.setPadding(d(12), d(6), d(12), d(6));
-        modelChip.setOnClickListener(v -> host.onOpenSettings());
-        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        chipLp.setMarginStart(d(8));
-        modelRow.addView(ml);
-        modelRow.addView(modelChip, chipLp);
-        addView(modelRow, Ui.lpMatchWrap());
+        LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        chipLp.setMarginStart(d(9));
+        chipLp.setMarginEnd(d(9));
+        modelBar.addView(modelChip, chipLp);
 
-        addView(Ui.space(ctx, 10));
+        TextView change = Ui.text(ctx, "تغییر", 12, Ui.ACCENT_TEXT, true);
+        modelBar.addView(change);
+        modelBar.setOnClickListener(v -> host.onOpenSettings());
+        addView(modelBar, Ui.lpMatchWrap());
 
-        // Input card
+        addView(Ui.space(ctx, 12));
+
+        // Input card: text area + actions + detail chips in one calm surface.
         inputCard = new LinearLayout(ctx);
         inputCard.setOrientation(VERTICAL);
-        inputCard.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, ctx, 22));
-        int cp = d(14);
-        inputCard.setPadding(cp, cp, cp, cp);
+        inputCard.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        inputCard.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, ctx, 26));
 
         input = new EditText(ctx);
-        input.setHint("خواسته‌ات را اینجا بنویس…\nمثلاً: «یک پرامپت برای نوشتن متن معرفی محصول»");
+        input.setHint("چه چیزی می‌خواهی بسازی؟\nمثلاً: «یک پرامپت برای نوشتن متن معرفی محصول»");
         input.setHintTextColor(Ui.HINT);
         input.setTextColor(Ui.TEXT);
         input.setTextSize(16);
         input.setBackground(null);
-        input.setPadding(0, 0, 0, 0);
+        input.setPadding(d(16), d(16), d(16), d(6));
         input.setGravity(Gravity.TOP | Gravity.START);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        input.setMinLines(4);
+        input.setMinLines(3);
         input.setMaxLines(8);
-        input.setLineSpacing(0, 1.2f);
+        input.setLineSpacing(0, 1.25f);
         input.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         inputCard.addView(input, Ui.lpMatchWrap());
 
-        addView(inputCard, Ui.lpMatchWrap());
+        View div1 = new View(ctx);
+        div1.setBackgroundColor(Ui.STROKE_SOFT);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, d(1)));
+        divLp.setMarginStart(d(14));
+        divLp.setMarginEnd(d(14));
+        divLp.topMargin = d(4);
+        inputCard.addView(div1, divLp);
 
         // Mic + build row
         LinearLayout actionRow = Ui.row(ctx);
         actionRow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        actionRow.setPadding(cp, d(10), cp, 0);
+        actionRow.setPadding(d(12), d(10), d(12), d(4));
 
         micBtn = Ui.pill(ctx, "میکروفون", false);
         micBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_mic, 0, 0, 0);
         micBtn.setCompoundDrawablePadding(d(6));
-        micBtn.setPadding(d(14), d(11), d(14), d(11));
+        micBtn.setPadding(d(14), d(12), d(14), d(12));
         micBtn.setOnClickListener(v -> onMicClick());
 
         buildBtn = Ui.button(ctx, "ساخت پرامپت", 0);
-        buildBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         buildBtn.setOnClickListener(v -> build());
 
         LinearLayout.LayoutParams micLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -168,41 +182,47 @@ public class PromptPanelView extends LinearLayout {
         buildLp.setMarginStart(d(8));
         actionRow.addView(micBtn, micLp);
         actionRow.addView(buildBtn, buildLp);
-        addView(actionRow, Ui.lpMatchWrap());
+        inputCard.addView(actionRow, Ui.lpMatchWrap());
 
-        // Detail level row
+        // Detail level row: quiet segmented chips
         LinearLayout detailRow = Ui.row(ctx);
         detailRow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        detailRow.setPadding(cp, d(8), cp, cp);
-        detailRow.addView(Ui.text(ctx, "سطح جزئیات:", 12, Ui.MUTED, false));
+        detailRow.setPadding(d(14), d(6), d(12), d(10));
+        detailRow.addView(Ui.overline(ctx, "جزئیات"));
         addDetailChip(detailRow, PromptEngine.DETAIL_SHORT, "کوتاه");
         addDetailChip(detailRow, PromptEngine.DETAIL_BALANCED, "متعادل");
         addDetailChip(detailRow, PromptEngine.DETAIL_DETAILED, "مفصل");
-        addView(detailRow, Ui.lpMatchWrap());
+        inputCard.addView(detailRow, Ui.lpMatchWrap());
+
+        addView(inputCard, Ui.lpMatchWrap());
 
         // Error box
         errorBox = new LinearLayout(ctx);
         errorBox.setOrientation(VERTICAL);
         errorBox.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        errorBox.setBackground(Ui.outlined(0x22FF5D6C, 0x70FF5D6C, ctx, 16));
-        int ep = d(12);
+        errorBox.setBackground(Ui.outlined(Ui.DANGER_SOFT, Ui.DANGER_STROKE, ctx, 18));
+        int ep = d(14);
         errorBox.setPadding(ep, ep, ep, ep);
         errorBox.setVisibility(GONE);
-        errorText = Ui.text(ctx, "", 13, Ui.DANGER, false);
-        errorText.setLineSpacing(0, 1.25f);
-        errorBox.addView(errorText, Ui.lpMatchWrap());
-        settingsLink = Ui.text(ctx, "باز کردن تنظیمات ←", 13, Ui.ACCENT, true);
-        settingsLink.setPadding(0, d(8), 0, 0);
+        TextView errLabel = Ui.overline(ctx, "خطا");
+        errLabel.setTextColor(Ui.DANGER);
+        errorBox.addView(errLabel, Ui.lpMatchWrap());
+        errorText = Ui.text(ctx, "", 13.5f, Ui.TEXT, false);
+        errorText.setLineSpacing(0, 1.35f);
+        LinearLayout.LayoutParams etlp = Ui.lpMatchWrap();
+        etlp.topMargin = d(6);
+        errorBox.addView(errorText, etlp);
+        settingsLink = Ui.text(ctx, "رفتن به تنظیمات ›", 13, Ui.ACCENT_TEXT, true);
+        settingsLink.setPadding(0, d(10), 0, 0);
         settingsLink.setVisibility(GONE);
         settingsLink.setOnClickListener(v -> host.onOpenSettings());
         errorBox.addView(settingsLink, Ui.lpMatchWrap());
-        LinearLayout.LayoutParams errLp = Ui.lpMatchWrap();
-        errLp.topMargin = d(10);
-        addView(errorBox, errLp);
+        addView(errorBox, Ui.lpTop(d(12)));
 
         // Progress
         progressBox = new LinearLayout(ctx);
         progressBox.setOrientation(VERTICAL);
+        progressBox.setLayoutDirection(LAYOUT_DIRECTION_RTL);
         progressBox.setVisibility(GONE);
         progress = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
@@ -211,88 +231,84 @@ public class PromptPanelView extends LinearLayout {
         TextView pl = Ui.text(ctx, "در حال ساخت پرامپت…", 12, Ui.MUTED, false);
         pl.setPadding(0, d(8), 0, 0);
         progressBox.addView(pl, Ui.lpMatchWrap());
-        LinearLayout.LayoutParams progLp = Ui.lpMatchWrap();
-        progLp.topMargin = d(12);
-        addView(progressBox, progLp);
+        addView(progressBox, Ui.lpTop(d(14)));
 
-        // Result box
+        // Result card
         resultBox = new LinearLayout(ctx);
         resultBox.setOrientation(VERTICAL);
         resultBox.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        resultBox.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, ctx, 26));
+        int rcp = d(14);
+        resultBox.setPadding(rcp, rcp, rcp, rcp);
         resultBox.setVisibility(GONE);
-        LinearLayout.LayoutParams resLp = Ui.lpMatchWrap();
-        resLp.topMargin = d(14);
 
         LinearLayout resHeader = Ui.row(ctx);
         resHeader.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        TextView rl = Ui.text(ctx, "پرامپت نهایی", 14, Ui.TEXT, true);
-        resHeader.addView(rl);
+        resHeader.addView(Ui.text(ctx, "پرامپت نهایی", 15, Ui.TEXT, true));
         View sp = new View(ctx);
         resHeader.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
-        resHeader.addView(Ui.text(ctx, "قابل ویرایش", 11, Ui.MUTED, false));
+        resHeader.addView(Ui.badge(ctx, "قابل ویرایش", Ui.SURFACE2, Ui.MUTED));
         resultBox.addView(resHeader, Ui.lpMatchWrap());
 
         resultText = new EditText(ctx);
         resultText.setTextColor(Ui.TEXT);
         resultText.setTextSize(15);
-        resultText.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, ctx, 18));
+        resultText.setBackground(Ui.fieldBg(ctx, Ui.SURFACE2, 16));
         int rp = d(14);
         resultText.setPadding(rp, rp, rp, rp);
         resultText.setGravity(Gravity.TOP | Gravity.START);
         resultText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         resultText.setMinLines(5);
         resultText.setMaxLines(14);
-        resultText.setLineSpacing(0, 1.3f);
+        resultText.setLineSpacing(0, 1.35f);
         resultText.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         LinearLayout.LayoutParams rtlp = Ui.lpMatchWrap();
-        rtlp.topMargin = d(8);
+        rtlp.topMargin = d(12);
         resultBox.addView(resultText, rtlp);
 
         LinearLayout row1 = Ui.row(ctx);
         row1.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        LinearLayout.LayoutParams rowLp = Ui.lpMatchWrap();
-        rowLp.topMargin = d(10);
-        copyBtn = Ui.button(ctx, "کپی", 0);
+        copyBtn = Ui.button(ctx, COPY_LABEL, 0);
+        copyBtn.setTextSize(14.5f);
         copyBtn.setOnClickListener(v -> onCopy());
         shareBtn = Ui.button(ctx, "اشتراک‌گذاری", 1);
+        shareBtn.setTextSize(14.5f);
         shareBtn.setOnClickListener(v -> {
             String t = resultText.getText().toString().trim();
             if (t.isEmpty()) return;
             host.onShare(t);
         });
-        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f);
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         b2.setMarginStart(d(8));
         row1.addView(copyBtn, b1);
         row1.addView(shareBtn, b2);
-        resultBox.addView(row1, rowLp);
+        resultBox.addView(row1, Ui.lpTop(d(12)));
 
         LinearLayout row2 = Ui.row(ctx);
         row2.setLayoutDirection(LAYOUT_DIRECTION_RTL);
-        LinearLayout.LayoutParams row2Lp = Ui.lpMatchWrap();
-        row2Lp.topMargin = d(8);
         regenBtn = Ui.button(ctx, "تولید مجدد", 1);
+        regenBtn.setTextSize(13.5f);
         regenBtn.setOnClickListener(v -> build());
         TextView editBtn = Ui.button(ctx, "ویرایش درخواست", 1);
+        editBtn.setTextSize(13.5f);
         editBtn.setOnClickListener(v -> backToInput());
         LinearLayout.LayoutParams b3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         LinearLayout.LayoutParams b4 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         b4.setMarginStart(d(8));
         row2.addView(regenBtn, b3);
         row2.addView(editBtn, b4);
-        resultBox.addView(row2, row2Lp);
+        resultBox.addView(row2, Ui.lpTop(d(8)));
 
-        addView(resultBox, resLp);
+        addView(resultBox, Ui.lpTop(d(16)));
     }
 
     private void addDetailChip(LinearLayout parent, String code, String label) {
-        TextView tv = Ui.pill(ctx, label, code.equals(detail));
-        tv.setTextSize(12);
-        tv.setPadding(d(12), d(6), d(12), d(6));
+        TextView tv = Ui.seg(ctx, label, code.equals(detail));
         tv.setTag(code);
         tv.setOnClickListener(v -> selectDetail(code));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMarginStart(d(6));
+        lp.setMarginStart(d(2));
         parent.addView(tv, lp);
         detailChips.put(code, tv);
     }
@@ -301,7 +317,7 @@ public class PromptPanelView extends LinearLayout {
         detail = code;
         store.setDetail(code);
         for (Map.Entry<String, TextView> e : detailChips.entrySet()) {
-            Ui.stylePill(e.getValue(), e.getKey().equals(code), ctx);
+            Ui.styleSeg(e.getValue(), e.getKey().equals(code), ctx);
         }
         if (!busy && resultBox.getVisibility() == VISIBLE) {
             host.onToast("سطح جزئیات تغییر کرد. برای اعمال، «تولید مجدد» را بزنید.");
@@ -349,8 +365,8 @@ public class PromptPanelView extends LinearLayout {
         Ui.copyToClipboard(ctx, t);
         copyBtn.setText("کپی شد ✓");
         main.postDelayed(() -> {
-            if (copyBtn != null) copyBtn.setText("کپی");
-        }, 1300);
+            if (copyBtn != null) copyBtn.setText(COPY_LABEL);
+        }, 1400);
     }
 
     private void backToInput() {
