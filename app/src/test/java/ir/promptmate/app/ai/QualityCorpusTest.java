@@ -10,7 +10,7 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Offline quality corpus: 32 realistic requests across 9 task types.
+ * Offline quality corpus: 40 realistic requests across 17 task domains.
  *
  * It verifies the deterministic parts of the pipeline for every case:
  *   - the task type chosen
@@ -107,6 +107,30 @@ public class QualityCorpusTest {
                 IntentAnalyzer.TaskType.PROBLEM, false));
         l.add(c("چرا برنامه بعد از بستن پنجره بسته می‌شود و ذخیره نمی‌کند؟",
                 IntentAnalyzer.TaskType.PROBLEM, false));
+        // --- image
+        l.add(c("یک تصویر محصول برای یک قهوه‌ساز با پس‌زمینه چوبی و نور طبیعی بساز",
+                IntentAnalyzer.TaskType.IMAGE, false));
+        // --- video
+        l.add(c("یک ویدئوی کوتاه ۱۵ ثانیه‌ای از حرکت موج دریا در غروب با نور طبیعی بساز",
+                IntentAnalyzer.TaskType.VIDEO, false));
+        // --- audio
+        l.add(c("یک موسیقی آرام بی‌کلام برای معرفی یک محصول جدید بساز",
+                IntentAnalyzer.TaskType.AUDIO, false));
+        // --- data
+        l.add(c("داده‌های فروش سه شعبه را در اکسل تحلیل کن و گزارش با نمودار بده",
+                IntentAnalyzer.TaskType.DATA, false));
+        // --- ux
+        l.add(c("طراحی رابط کاربری یک اپلیکیشن بانکی را با وایرفریم و دسترس‌پذیری انجام بده",
+                IntentAnalyzer.TaskType.UX, false));
+        // --- marketing
+        l.add(c("یک کمپین بازاریابی برای معرفی یک اپلیکیشن جدید با بودجه محدود طراحی کن",
+                IntentAnalyzer.TaskType.MARKETING, false));
+        // --- automation
+        l.add(c("یک ربات تلگرام برای ارسال فاکتورهای فروش به صورت خودکار طراحی کن",
+                IntentAnalyzer.TaskType.AUTOMATION, false));
+        // --- business
+        l.add(c("مدل کسب و کار یک کافه محلی را با هزینه‌های شروع و منابع درآمد بنویس",
+                IntentAnalyzer.TaskType.BUSINESS, false));
         // --- general / vague
         l.add(c("Help me brainstorm names for a small coffee shop",
                 IntentAnalyzer.TaskType.GENERAL, true));

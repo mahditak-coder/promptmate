@@ -1,6 +1,7 @@
 package ir.promptmate.app.ui;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -36,6 +37,7 @@ import ir.promptmate.app.ai.IntentAnalyzer;
 import ir.promptmate.app.ai.PromptEngine;
 import ir.promptmate.app.ai.PromptQuality;
 import ir.promptmate.app.ai.Provider;
+import ir.promptmate.app.ai.TargetTool;
 import ir.promptmate.app.data.SettingsStore;
 import ir.promptmate.app.security.SecretVault;
 
@@ -97,6 +99,8 @@ public class PromptPanelView extends LinearLayout {
     private LinearLayout clarifyBox;
     private LinearLayout clarifyQuestions;
     private TextView clarifyToggle;
+    private TextView toolChip;
+    private TextView resultNotice;
 
     private String detail;
     private boolean clarifyOn;
@@ -135,6 +139,7 @@ public class PromptPanelView extends LinearLayout {
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
         buildUi();
         refreshModelChip();
+        refreshToolChip();
     }
 
     private int d(float v) {
@@ -244,6 +249,26 @@ public class PromptPanelView extends LinearLayout {
         clarifyRow.addView(clarifyHint, chlp);
         inputCard.addView(clarifyRow, Ui.lpMatchWrap());
 
+        // Target tool row: the prompt is shaped for the tool that will receive it.
+        LinearLayout toolRow = Ui.row(ctx);
+        toolRow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        toolRow.setPadding(d(14), 0, d(12), d(10));
+        toolRow.addView(Ui.overline(ctx, "ابزار مقصد"));
+        toolChip = Ui.pill(ctx, "خودکار", false);
+        toolChip.setTextSize(12);
+        toolChip.setContentDescription("انتخاب ابزار مقصد");
+        toolChip.setOnClickListener(v -> pickTargetTool());
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tl.setMarginStart(d(6));
+        toolRow.addView(toolChip, tl);
+        TextView toolHint = Ui.text(ctx, "ChatGPT، Claude، Cursor، Midjourney و…", 11, Ui.HINT, false);
+        toolHint.setSingleLine(true);
+        toolHint.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams thl = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        thl.setMarginStart(d(8));
+        toolRow.addView(toolHint, thl);
+        inputCard.addView(toolRow, Ui.lpMatchWrap());
+
         addView(inputCard, Ui.lpMatchWrap());
 
         clarifyBox = buildClarifyBox();
@@ -315,6 +340,13 @@ public class PromptPanelView extends LinearLayout {
         resHeader.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
         resHeader.addView(Ui.badge(ctx, "قابل ویرایش", Ui.SURFACE2, Ui.MUTED));
         resultBox.addView(resHeader, Ui.lpMatchWrap());
+
+        resultNotice = Ui.text(ctx, "", 12, Ui.MUTED, false);
+        resultNotice.setLineSpacing(0, 1.3f);
+        resultNotice.setVisibility(GONE);
+        LinearLayout.LayoutParams nlp = Ui.lpMatchWrap();
+        nlp.topMargin = d(8);
+        resultBox.addView(resultNotice, nlp);
 
         resultText = new EditText(ctx);
         resultText.setTextColor(Ui.TEXT);
@@ -391,6 +423,28 @@ public class PromptPanelView extends LinearLayout {
         if (!busy && resultBox.getVisibility() == VISIBLE) {
             host.onToast("سطح جزئیات تغییر کرد. برای اعمال، «تولید مجدد» را بزنید.");
         }
+    }
+
+    // ------------------------------------------------------ target tool
+
+    private void refreshToolChip() {
+        if (toolChip == null) return;
+        TargetTool t = TargetTool.byId(store.targetTool());
+        toolChip.setText(t == TargetTool.AUTO ? "خودکار" : t.label);
+    }
+
+    private void pickTargetTool() {
+        final TargetTool[] all = TargetTool.options();
+        String[] labels = new String[all.length];
+        for (int i = 0; i < all.length; i++) labels[i] = all[i].label;
+        new AlertDialog.Builder(ctx)
+                .setTitle("پرامپت برای کدام ابزار نوشته شود؟")
+                .setItems(labels, (dialog, which) -> {
+                    store.setTargetTool(all[which].id);
+                    refreshToolChip();
+                })
+                .setNegativeButton("انصراف", null)
+                .show();
     }
 
     // ---------------------------------------------------- clarifying questions
@@ -755,14 +809,14 @@ public class PromptPanelView extends LinearLayout {
                           final String lang, final String det, final List<Clarification.Answer> answers,
                           final boolean askClarify, final CancelToken cancel) {
         try {
-            final IntentAnalyzer.Analysis analysis = IntentAnalyzer.analyze(req);
+            final IntentAnalyzer.Analysis analysis = IntentAnalyzer.analyze(req, store.targetTool());
             if (askClarify && analysis.needsClarify) {
                 postProgress("در حال بررسی درخواست…");
                 String rawQ;
                 try {
                     rawQ = AiClient.chat(p, key, model,
                             PromptEngine.clarifySystemPrompt(lang),
-                            PromptEngine.clarifyUserMessage(req, lang),
+                            PromptEngine.clarifyUserMessage(req, lang, analysis),
                             PromptEngine.CLARIFY_TEMPERATURE, PromptEngine.CLARIFY_MAX_TOKENS, cancel);
                 } catch (AiException e) {
                     if (cancel.isCancelled()) throw e;
@@ -782,7 +836,7 @@ public class PromptPanelView extends LinearLayout {
             }
             final boolean useAnswers = answers != null && !answers.isEmpty();
             final String profileBlock = store.profile().forRequest(req, analysis.type);
-            final String system = PromptEngine.systemPrompt(lang, det, analysis.type);
+            final String system = PromptEngine.systemPrompt(lang, det, analysis.type, analysis.tool);
             String user = useAnswers
                     ? PromptEngine.userMessageWithAnswers(req, lang, det, answers, analysis, profileBlock)
                     : PromptEngine.userMessage(req, lang, det, analysis, profileBlock);
@@ -790,18 +844,19 @@ public class PromptPanelView extends LinearLayout {
             String raw = AiClient.chat(p, key, model, system, user, PromptEngine.TEMPERATURE, PromptEngine.maxTokens(det), cancel);
 
             // Quality control: deterministic checks, then at most one corrective retry.
-            PromptQuality.Report qc = PromptQuality.check(req, raw, det);
+            PromptQuality.Report qc = PromptQuality.check(req, raw, det, analysis.tool, analysis);
             if (qc.needsRetry() && !cancel.isCancelled()) {
                 postProgress("در حال اصلاح پرامپت…");
                 String retryUser = user + PromptQuality.retryInstruction(qc.hard);
                 String raw2 = AiClient.chat(p, key, model, system, retryUser, PromptEngine.TEMPERATURE, PromptEngine.maxTokens(det), cancel);
-                PromptQuality.Report qc2 = PromptQuality.check(req, raw2, det);
+                PromptQuality.Report qc2 = PromptQuality.check(req, raw2, det, analysis.tool, analysis);
                 if (!qc2.cleaned.trim().isEmpty()) qc = qc2;
             }
             final String cleaned = qc.cleaned.trim();
             if (cleaned.isEmpty()) {
                 throw new AiException("پاسخ خالی از مدل دریافت شد. دوباره تلاش کنید یا مدل دیگری انتخاب کنید.");
             }
+            final String notice = resultNoticeText(analysis);
             main.post(() -> {
                 if (isDetached()) return;
                 setBusy(false);
@@ -809,6 +864,11 @@ public class PromptPanelView extends LinearLayout {
                 lastAnswersRequest = useAnswers ? req : null;
                 savedPrompt = cleaned;
                 savedHistoryId = store.addHistory(req, cleaned, p.displayName() + " · " + p.kindLabel(), model);
+                if (resultNotice != null) {
+                    resultNotice.setText(notice);
+                    resultNotice.setVisibility(notice.isEmpty() ? GONE : VISIBLE);
+                    resultNotice.setTextColor(analysis.contradictions.isEmpty() ? Ui.MUTED : Ui.WARN);
+                }
                 resultText.setText(cleaned);
                 resultBox.setVisibility(VISIBLE);
                 Ui.animateIn(resultBox);
@@ -838,6 +898,25 @@ public class PromptPanelView extends LinearLayout {
                 retryBtn.setVisibility(VISIBLE);
             });
         }
+    }
+
+    /** One short line above the result: the detected tool, or a contradiction the user should know about. */
+    private static String resultNoticeText(IntentAnalyzer.Analysis analysis) {
+        if (analysis == null) return "";
+        StringBuilder sb = new StringBuilder();
+        if (!analysis.contradictions.isEmpty()) {
+            sb.append("توجه: در درخواست تناقض دیده شد: ");
+            for (int i = 0; i < analysis.contradictions.size(); i++) {
+                if (i > 0) sb.append(" ");
+                sb.append(analysis.contradictions.get(i));
+            }
+            sb.append(" پرامپت اولویت را روشن کرده است؛ اگر لازم است درخواست را اصلاح کن.");
+        }
+        if (analysis.tool != null && analysis.tool != TargetTool.AUTO) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append("ابزار مقصد: ").append(analysis.tool.label);
+        }
+        return sb.toString();
     }
 
     private boolean isDetached() {
@@ -991,7 +1070,7 @@ public class PromptPanelView extends LinearLayout {
                 if (error == 12 || error == 13) {
                     return "زبان فارسی برای تشخیص گفتار روی این دستگاه در دسترس نیست. بسته زبان را در تنظیمات گفتار Google نصب کنید یا متن را تایپ کنید.";
                 }
-                return "تشخیص گفتار ممکن نشد (" + error + "). متن را تایپ کنید.";
+                return "تشخیص گفتار ممکن نشد (" + error + ""). متن را تایپ کنید.";
         }
     }
 

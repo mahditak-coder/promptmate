@@ -51,6 +51,17 @@ public final class PromptQuality {
     // ------------------------------------------------------------------ check
 
     public static Report check(String request, String rawPrompt, String detail) {
+        return check(request, rawPrompt, detail, null, null);
+    }
+
+    /**
+     * Full check with the target tool and the analyzer reading. On top of the deterministic checks
+     * it makes sure a prompt for an image/video/audio model is a visual or audio description and not
+     * chat instructions (no role line, no step list), and that the model did not refuse or echo the
+     * request unchanged.
+     */
+    public static Report check(String request, String rawPrompt, String detail,
+                               TargetTool tool, IntentAnalyzer.Analysis analysis) {
         List<String> hard = new ArrayList<>();
         List<String> soft = new ArrayList<>();
         String cleaned = repair(rawPrompt, soft);
@@ -61,6 +72,16 @@ public final class PromptQuality {
         }
         if (mentionsBeingAnAi(cleaned)) {
             hard.add("خروجی به‌جای پرامپت، حرف زدن درباره خودِ مدل بود.");
+        }
+        if (tool != null && tool.isMedia() && hasChatStructure(cleaned)) {
+            hard.add("پرامپت برای ابزار تصویر/ویدئو/صدا نباید نقش یا فهرست گام داشته باشد؛ باید توصیف مستقیم صحنه باشد.");
+        }
+        if (startsWithRefusal(cleaned) && wordCount(cleaned) < 50) {
+            hard.add("خروجی به‌جای پرامپت، رد یا عذرخواهی بود.");
+        }
+        if (analysis != null && request != null && wordCount(request) >= 4
+                && sameText(request, cleaned)) {
+            hard.add("خروجی همان متن درخواست بود؛ پرامپت تازه‌ای ساخته نشد.");
         }
 
         int requestWords = wordCount(request);
@@ -306,6 +327,40 @@ public final class PromptQuality {
         String low = s.toLowerCase(Locale.ROOT);
         return low.contains("as an ai language model") || low.contains("به عنوان یک هوش مصنوعی")
                 || low.contains("به عنوان مدل زبانی");
+    }
+
+    /** True when the text is written as chat instructions (role line, step list) instead of a description. */
+    static boolean hasChatStructure(String s) {
+        if (s == null || s.isEmpty()) return false;
+        String[] lines = s.split("\n");
+        for (String line : lines) {
+            String t = line.trim().toLowerCase(Locale.ROOT).replace('\u200C', ' ');
+            if (t.startsWith("you are ") || t.startsWith("act as ") || t.startsWith("role:")
+                    || t.startsWith("نقش:") || t.startsWith("نقش :") || t.startsWith("به عنوان ")
+                    || t.startsWith("as a ") || t.startsWith("as an ")) {
+                return true;
+            }
+            if (t.matches("^(step|مرحله|گام)[ 0-9\u06F0-\u06F9.:)-].*")) return true;
+        }
+        return false;
+    }
+
+    private static boolean startsWithRefusal(String s) {
+        String t = s.trim().toLowerCase(Locale.ROOT);
+        String[] starts = {"متاسفم", "متأسفم", "متاسفانه نمی توانم", "i'm sorry", "i am sorry", "sorry,",
+                "i can't help", "i cannot help", "i can't assist", "i cannot assist",
+                "i'm unable to", "i am unable to", "i can't write", "i cannot write"};
+        for (String p : starts) {
+            if (t.startsWith(p)) return true;
+        }
+        return false;
+    }
+
+    private static boolean sameText(String a, String b) {
+        if (a == null || b == null) return false;
+        String x = a.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        String y = b.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        return !x.isEmpty() && x.equals(y);
     }
 
     private static boolean containsPersian(String s) {
