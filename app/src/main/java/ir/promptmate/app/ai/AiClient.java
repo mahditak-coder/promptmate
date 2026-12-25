@@ -29,7 +29,7 @@ public final class AiClient {
     public static final int CONNECT_TIMEOUT_MS = 15000;
     public static final int MODELS_READ_TIMEOUT_MS = 30000;
     public static final int CHAT_READ_TIMEOUT_MS = 100000;
-    private static final String USER_AGENT = "PromptMate/1.0 (Android)";
+    private static final String USER_AGENT = "PromptMate/1.1 (Android)";
 
     private AiClient() {
     }
@@ -49,7 +49,7 @@ public final class AiClient {
     public static List<ModelInfo> listModels(Provider p, String apiKey) throws AiException {
         validate(p);
         String url = Provider.joinUrl(p.baseUrl, p.modelsPath);
-        Raw r = request("GET", url, p, apiKey, null, MODELS_READ_TIMEOUT_MS);
+        Raw r = request("GET", url, p, apiKey, null, MODELS_READ_TIMEOUT_MS, null);
         if (r.code < 200 || r.code >= 300) throw httpError(r, "دریافت فهرست مدل‌ها");
         try {
             Object root = new JSONTokener(r.body).nextValue();
@@ -121,18 +121,27 @@ public final class AiClient {
 
     public static String chat(Provider p, String apiKey, String model, String systemPrompt,
                               String userPrompt, double temperature, int maxTokens) throws AiException {
+        return chat(p, apiKey, model, systemPrompt, userPrompt, temperature, maxTokens, null);
+    }
+
+    /** Same as chat, with an optional token that lets the user cancel the request. */
+    public static String chat(Provider p, String apiKey, String model, String systemPrompt,
+                              String userPrompt, double temperature, int maxTokens,
+                              CancelToken cancel) throws AiException {
         validate(p);
         String m = model == null ? "" : model.trim();
         if (m.isEmpty()) throw new AiException("مدلی انتخاب نشده است. در تنظیمات یک مدل انتخاب کنید.");
         if (userPrompt == null || userPrompt.trim().isEmpty()) throw new AiException("متن درخواست خالی است.");
+        if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
         String url = Provider.joinUrl(p.baseUrl, p.chatPath);
         Raw r = request("POST", url, p, apiKey,
-                chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, true), CHAT_READ_TIMEOUT_MS);
+                chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, true), CHAT_READ_TIMEOUT_MS, cancel);
         // Some models (for example reasoning models) only accept temperature = 1 and reject any other value
         // with HTTP 400. In that case send the same request again without the temperature field.
         if ((r.code == 400 || r.code == 422) && mentionsTemperature(r.body)) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             Raw retry = request("POST", url, p, apiKey,
-                    chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, false), CHAT_READ_TIMEOUT_MS);
+                    chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, false), CHAT_READ_TIMEOUT_MS, cancel);
             if (retry.code >= 200 && retry.code < 300) r = retry;
         }
         if (r.code < 200 || r.code >= 300) throw httpError(r, "ساخت پرامپت");
@@ -255,8 +264,14 @@ public final class AiClient {
         if (p == null) throw new AiException("ارائه‌دهنده‌ای انتخاب نشده است.");
         String base = p.baseUrl == null ? "" : p.baseUrl.trim();
         if (base.isEmpty()) throw new AiException("آدرس سرور (Base URL) خالی است.");
-        if (!base.startsWith("https://") && !base.startsWith("http://")) {
-            throw new AiException("آدرس سرور باید با https:// شروع شود.");
+        boolean https = base.regionMatches(true, 0, "https://", 0, 8);
+        // Cleartext http is refused, except for a loopback address that never leaves the device
+        // (used by the local JVM tests). The manifest also sets usesCleartextTraffic=false.
+        boolean loopback = base.regionMatches(true, 0, "http://127.0.0.1", 0, 16)
+                || base.regionMatches(true, 0, "http://localhost", 0, 16)
+                || base.regionMatches(true, 0, "http://[::1]", 0, 12);
+        if (!https && !loopback) {
+            throw new AiException("آدرس سرور باید با https:// شروع شود. اتصال ناامن (http) پشتیبانی نمی‌شود.");
         }
     }
 
@@ -319,15 +334,19 @@ public final class AiClient {
     // ------------------------------------------------------------- transport
 
     private static Raw request(String method, String url, Provider p, String apiKey, String jsonBody,
-                               int readTimeout) throws AiException {
+                               int readTimeout, CancelToken cancel) throws AiException {
         HttpURLConnection c = null;
         try {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             URL u = new URL(url);
             String protocol = u.getProtocol();
-            if (!"https".equals(protocol) && !"http".equals(protocol)) {
-                throw new AiException("آدرس سرور پشتیبانی نمی‌شود.");
+            String host = u.getHost() == null ? "" : u.getHost();
+            boolean loopbackHost = "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host) || "::1".equals(host) || "[::1]".equals(host);
+            if (!"https".equals(protocol) && !("http".equals(protocol) && loopbackHost)) {
+                throw new AiException("آدرس سرور باید با https:// شروع شود. اتصال ناامن (http) پشتیبانی نمی‌شود.");
             }
             c = (HttpURLConnection) u.openConnection();
+            if (cancel != null) cancel.attach(c);
             c.setConnectTimeout(CONNECT_TIMEOUT_MS);
             c.setReadTimeout(readTimeout);
             c.setRequestMethod(method);
@@ -353,19 +372,26 @@ public final class AiClient {
             String body = is == null ? "" : readAll(is);
             return new Raw(code, body);
         } catch (AiException e) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             throw e;
         } catch (UnknownHostException e) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             throw new AiException("اتصال برقرار نشد: اینترنت یا آدرس سرور را بررسی کنید.");
         } catch (SocketTimeoutException e) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             throw new AiException("زمان انتظار پاسخ سرور تمام شد. اینترنت را بررسی کنید و دوباره تلاش کنید.");
         } catch (SSLException e) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             throw new AiException("خطای امنیتی اتصال (SSL). آدرس سرور را بررسی کنید.");
         } catch (IOException e) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             String m = e.getMessage() == null ? "" : e.getMessage();
             throw new AiException("خطای شبکه در ارتباط با سرور.", 0, m);
         } catch (Exception e) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
             throw new AiException("خطای غیرمنتظره در ارتباط با سرور.", 0, String.valueOf(e.getMessage()));
         } finally {
+            if (cancel != null) cancel.detach();
             if (c != null) c.disconnect();
         }
     }
