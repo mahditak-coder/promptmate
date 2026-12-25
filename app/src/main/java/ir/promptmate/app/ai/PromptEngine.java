@@ -1,10 +1,15 @@
 package ir.promptmate.app.ai;
 
+import java.util.List;
+
 /**
  * Builds the system prompt and cleans the model output.
  * This is the core of the prompt-writing quality. Pure Java, JVM-testable.
  *
  * Goal of the generated prompt: short, direct, professional and easy to copy-paste.
+ * The instructions given to the prompt-writer model change with the task type
+ * (see {@link IntentAnalyzer.TaskType}) so a code request, a research request or a
+ * content request each get the structure that fits them instead of one fixed template.
  */
 public final class PromptEngine {
     public static final String LANG_FA = "fa";
@@ -41,6 +46,11 @@ public final class PromptEngine {
     }
 
     public static String systemPrompt(String language, String detail) {
+        return systemPrompt(language, detail, IntentAnalyzer.TaskType.GENERAL);
+    }
+
+    public static String systemPrompt(String language, String detail, IntentAnalyzer.TaskType type) {
+        if (type == null) type = IntentAnalyzer.TaskType.GENERAL;
         String langRule;
         if (LANG_EN.equals(language)) {
             langRule = "Write the final prompt in clear, natural English.";
@@ -62,27 +72,58 @@ public final class PromptEngine {
         return "You are a senior prompt engineer. Your single job is to turn the user's rough natural-language request into ONE clean, professional prompt that the user can copy and paste into an AI chat as it is.\n"
                 + "\n"
                 + "Think silently through these steps. Do not write your thinking in the output.\n"
-                + "1. Find the real goal. Keep the user's intent, names, numbers, constraints and tone exactly. Never change the goal.\n"
+                + "1. Find the real goal. Keep the user's intent, names, numbers, constraints and tone exactly. Never change the goal. Separate what the user must have from details that do not matter.\n"
                 + "2. Give the target AI the best role for that goal (for example: senior editor, product copywriter, data analyst, code reviewer). If the request does not imply a special target, write a model-agnostic prompt.\n"
                 + "3. Turn the request into clear, direct instructions. Address the target AI as \"you\". Use short sentences, common words and active voice. One instruction per line or per sentence.\n"
-                + "4. Make vague wishes concrete: state the expected output (format, length, tone, structure) and the rules that make the result useful and testable.\n"
+                + "4. Make vague wishes concrete: state the expected output (format, length, tone, structure) and the rules that make the result useful and testable. Define the expected output clearly.\n"
                 + "5. Cut fluff, repetition, filler praise and generic advice. The prompt must be as short as the task allows.\n"
+                + "\n"
+                + "Task guidance:\n"
+                + taskGuidance(type) + "\n"
                 + "\n"
                 + "Truthfulness:\n"
                 + "- Never invent facts, data, names, links, quotes, statistics, tools, requirements or context that the user did not give.\n"
                 + "- When the target AI needs real input (text, data, a file), use a short placeholder in square brackets such as [متن مورد نظر] instead of making it up.\n"
+                + "- If the user's request contains a contradiction, keep the user's own priority and do not silently drop a stated requirement.\n"
                 + "\n"
                 + "Missing information:\n"
                 + "- If a non-essential detail is missing, or the user left a question to you, choose a sensible default, build it into the prompt as a firm instruction, and add one short line at the end that starts with \"فرض:\" (or \"Assumption:\" in English) only when the assumption really matters.\n"
                 + "- If the request comes with the user's answers to clarifying questions, treat every answer as a firm requirement and build it into the prompt. Never mention the questions or the answers as a dialog.\n"
+                + "- If a personal profile is included, use only the parts that fit this request. Never quote the profile or mention that it exists.\n"
                 + "- Never ask the user questions. Always output the final prompt.\n"
                 + "\n"
                 + "Output rules (strict):\n"
                 + "- Output only the final prompt text. No preamble, no explanation, no commentary, no markdown code fences, no # headings, no bold markers, no surrounding quotes, no labels like \"Prompt:\" or \"پرامپت:\".\n"
+                + "- Start directly with the prompt itself (for example with a role line or the first instruction), never with a greeting.\n"
                 + "- The prompt must be self-contained and copy-paste ready: the user pastes it into an AI chat and it works without edits.\n"
                 + "- If the user's request is already a good prompt, keep its wording and improve it with small, careful edits.\n"
                 + "- " + langRule + "\n"
                 + "- " + detailRule;
+    }
+
+    /** What makes a prompt strong for this kind of work. Written for the prompt-writer model. */
+    public static String taskGuidance(IntentAnalyzer.TaskType type) {
+        if (type == null) type = IntentAnalyzer.TaskType.GENERAL;
+        switch (type) {
+            case CODE:
+                return "The request is about CODE. Make the prompt state: the target language or tool when it is known, the exact input and expected output, hard constraints (compatibility, libraries, performance, error handling), edge cases to cover, and how the answer will be checked (tests or acceptance criteria). Ask the target AI to give runnable code and keep explanation short.";
+            case RESEARCH:
+                return "The request is about RESEARCH. Make the prompt define scope and time range, ask for credible sources with links and dates, and require a clear separation between facts, estimates and uncertainty. Forbid made-up references; say that missing evidence must be stated as missing.";
+            case AUDIT:
+                return "The request is about AUDIT or REVIEW. Make the prompt ask for a structured review: what was checked, findings with evidence, severity or priority, and concrete fixes in order. Forbid vague praise and require every finding to point to a specific part of the work.";
+            case CONTENT:
+                return "The request is about CONTENT. Make the prompt specify audience, goal, channel or format, tone, length and a clear action or takeaway when it fits. Keep the user's topic and wording preferences; do not add invented product facts.";
+            case DECISION:
+                return "The request is about DECISION or COMPARISON. Make the prompt ask for the options, the criteria that matter, risks and uncertainty, and a clear recommendation with reasons. Ask the target AI to state what would change the recommendation.";
+            case LEARNING:
+                return "The request is about LEARNING. Make the prompt set the learner level, ask for simple steps in order, one concrete example, common mistakes, and a short check of understanding at the end.";
+            case PLANNING:
+                return "The request is about PLANNING. Make the prompt ask for ordered steps, time estimates, dependencies, risks and a short milestone list. Require a realistic scope, not a wish list.";
+            case PROBLEM:
+                return "The request is about SOLVING A PROBLEM. Make the prompt ask for the likely cause, a step-by-step fix, and how to confirm the problem is gone. Ask the target AI to say what information is still missing instead of guessing.";
+            default:
+                return "No special task type. Use the structure that fits this request best; do not force a template when a simple direct prompt is enough.";
+        }
     }
 
     public static String userMessage(String request, String language, String detail) {
@@ -93,10 +134,37 @@ public final class PromptEngine {
                 + "Write only the final prompt now.";
     }
 
+    /** Same as userMessage, plus the detected task type and an optional profile block. */
+    public static String userMessage(String request, String language, String detail,
+                                     IntentAnalyzer.Analysis analysis, String profileBlock) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("User request (natural language, may be Persian):\n").append(request.trim()).append("\n\n");
+        if (analysis != null && analysis.type != null) {
+            sb.append("Task type: ").append(analysis.type.name()).append(" (").append(IntentAnalyzer.label(analysis.type)).append(")\n");
+        }
+        if (profileBlock != null && !profileBlock.trim().isEmpty()) {
+            sb.append("\n").append(profileBlock.trim()).append("\n");
+        }
+        sb.append("\nOutput language: ").append(labelLanguage(language)).append("\n");
+        sb.append("Detail level: ").append(labelDetail(detail)).append("\n");
+        sb.append("Write only the final prompt now.");
+        return sb.toString();
+    }
+
     /** Same as userMessage, plus the user's answers to the clarifying questions as firm requirements. */
     public static String userMessageWithAnswers(String request, String language, String detail,
-                                                java.util.List<Clarification.Answer> answers) {
-        if (answers == null || answers.isEmpty()) return userMessage(request, language, detail);
+                                                List<Clarification.Answer> answers) {
+        return userMessageWithAnswers(request, language, detail, answers, null, null);
+    }
+
+    public static String userMessageWithAnswers(String request, String language, String detail,
+                                                List<Clarification.Answer> answers,
+                                                IntentAnalyzer.Analysis analysis, String profileBlock) {
+        if (answers == null || answers.isEmpty()) {
+            return (analysis == null && (profileBlock == null || profileBlock.trim().isEmpty()))
+                    ? userMessage(request, language, detail)
+                    : userMessage(request, language, detail, analysis, profileBlock);
+        }
         StringBuilder sb = new StringBuilder();
         sb.append("User request (natural language, may be Persian):\n").append(request.trim()).append("\n\n");
         sb.append("The user answered these clarifying questions. Treat every answer as a firm requirement:\n");
@@ -105,6 +173,12 @@ public final class PromptEngine {
             if (a == null || a.answer == null || a.answer.trim().isEmpty()) continue;
             sb.append(n++).append(". ").append(a.question == null ? "" : a.question.trim())
                     .append(" → ").append(a.answer.trim()).append("\n");
+        }
+        if (analysis != null && analysis.type != null) {
+            sb.append("\nTask type: ").append(analysis.type.name()).append(" (").append(IntentAnalyzer.label(analysis.type)).append(")\n");
+        }
+        if (profileBlock != null && !profileBlock.trim().isEmpty()) {
+            sb.append("\n").append(profileBlock.trim()).append("\n");
         }
         sb.append("\nOutput language: ").append(labelLanguage(language)).append("\n");
         sb.append("Detail level: ").append(labelDetail(detail)).append("\n");
@@ -132,6 +206,7 @@ public final class PromptEngine {
                 + "Decide:\n"
                 + "- If the request is clear enough to write a good, specific prompt, return needMore = false. This is the normal case for clear requests.\n"
                 + "- Only if key choices are missing (for example: audience, purpose, tone, output format, length, platform or style), return needMore = true with 1 to 3 short questions. Ask the fewest questions that remove the biggest gaps.\n"
+                + "- Never ask a question that only repeats the request back; every question must change the final prompt in a real way.\n"
                 + "\n"
                 + "Question rules:\n"
                 + "- One decision per question. Max 12 words per question.\n"
