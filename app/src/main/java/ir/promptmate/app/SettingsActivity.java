@@ -33,8 +33,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        Ui.lightSystemBars(getWindow(), Ui.BG);
         store = new SettingsStore(this);
         vault = new SecretVault(this);
 
@@ -175,7 +174,7 @@ public class SettingsActivity extends Activity {
         priv.addView(note, withTop(dp(12)));
         content.addView(priv, withTop(dp(10)));
 
-        TextView about = Ui.text(this, "PromptMate نسخه 1.1.0 — ابزار شخصی، بدون حساب کاربری و بدون سرور", 11.5f, Ui.HINT, false);
+        TextView about = Ui.text(this, "PromptMate نسخه 1.2.2 — ابزار شخصی، بدون حساب کاربری و بدون سرور", 11.5f, Ui.HINT, false);
         about.setGravity(android.view.Gravity.CENTER);
         content.addView(about, withTop(dp(20)));
     }
@@ -194,7 +193,7 @@ public class SettingsActivity extends Activity {
         head.addView(kind, klp);
         View sp = new View(this);
         head.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
-        if (isActive) head.addView(Ui.badge(this, "فعال", 0x337C5CFF, 0xFFC9BEFF));
+        if (isActive) head.addView(Ui.badge(this, "فعال", Ui.ACCENT_SOFT, Ui.ACCENT_TEXT));
         card.addView(head, Ui.lpMatchWrap());
 
         TextView base = Ui.text(this, p.baseUrl, 11.5f, Ui.HINT, false);
