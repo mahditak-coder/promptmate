@@ -145,6 +145,29 @@ public final class IntentAnalyzer {
             "revenue model", "value proposition"
     };
 
+    private static java.util.Set<String> genericCues() {
+        java.util.Set<String> domain = domainWords();
+        java.util.HashSet<String> out = new java.util.HashSet<>();
+        for (String raw : CHANNEL_WORDS) {
+            String kw = normalizeForMatch(raw);
+            if (!kw.isEmpty() && domain.contains(kw)) out.add(kw);
+        }
+        return out;
+    }
+
+    private static java.util.Set<String> domainWords() {
+        java.util.HashSet<String> set = new java.util.HashSet<>();
+        String[][] groups = {CODE, RESEARCH, AUDIT, CONTENT, DECISION, LEARNING, PLANNING, PROBLEM,
+                IMAGE, VIDEO, AUDIO, DATA, UX, MARKETING, AUTOMATION, BUSINESS};
+        for (String[] group : groups) {
+            for (String w : group) {
+                String kw = normalizeForMatch(w);
+                if (!kw.isEmpty()) set.add(kw);
+            }
+        }
+        return set;
+    }
+
     /** Details that make a short request specific enough to answer without questions. */
     private static final String[] CONCRETE = {
             "مخاطب", "مدیر", "مدیران", "کاربران", "کاربر", "دانشجو", "دانشجویان", "کودک", "کودکان",
@@ -222,6 +245,16 @@ public final class IntentAnalyzer {
             java.util.regex.Pattern.compile("\\b[A-Za-z][A-Za-z0-9_.-]*[A-Z0-9][A-Za-z0-9_.-]*\\b");
     private static final java.util.regex.Pattern NUM_WORDS =
             java.util.regex.Pattern.compile("(?:(?:بیش از|حداقل|at least|more than|over)\\s+)?(\\d{3,})\\s*(?:کلمه|کلمات|words)");
+
+    /** All domain keywords, normalized. Initialized after every keyword array is ready. */
+    private static final java.util.Set<String> DOMAIN_WORDS = domainWords();
+
+    /**
+     * Cues that only name a task family or channel ("سایت", "ایمیل") are not extra detail:
+     * "سایت سه بعدی رایگان" is still vague. Technical cues such as "function" or
+     * "security" stay real detail.
+     */
+    private static final java.util.Set<String> GENERIC_CUES = genericCues();
 
     private IntentAnalyzer() {
     }
@@ -541,7 +574,14 @@ public final class IntentAnalyzer {
     }
 
     private static boolean hasConcreteDetail(String raw, String norm) {
-        if (hasAny(norm, CONCRETE)) return true;
+        String padded = " " + norm + " ";
+        for (String cue : CONCRETE) {
+            String kw = normalizeForMatch(cue);
+            // A generic cue that only names the task or channel is not extra detail.
+            // "سایت سه بعدی رایگان" is still vague (no topic, audience or purpose) and must get questions.
+            if (kw.isEmpty() || GENERIC_CUES.contains(kw)) continue;
+            if (matches(padded, kw)) return true;
+        }
         if (raw.indexOf('«') >= 0 || raw.indexOf('"') >= 0) return true; // the user quoted exact text
         for (int i = 0; i < raw.length(); i++) {
             if (Character.isDigit(raw.charAt(i))) return true;

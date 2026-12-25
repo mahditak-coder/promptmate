@@ -66,6 +66,9 @@ public class IntentAnalyzerTest {
         assertTrue(IntentAnalyzer.shouldClarify("کد بزن"));
         assertTrue(IntentAnalyzer.shouldClarify("Help me brainstorm names for a small coffee shop"));
         assertTrue(IntentAnalyzer.shouldClarify("برایم چند ایده برای اسم یک کافه بده"));
+        // A word that only names the task family ("سایت", "ایمیل") is not extra detail.
+        assertTrue(IntentAnalyzer.shouldClarify("سایت سه بعدی رایگان"));
+        assertTrue(IntentAnalyzer.shouldClarify("یه ایمیل بنویس"));
 
         // Clear: enough words or at least one concrete detail.
         assertFalse(IntentAnalyzer.shouldClarify("برایم یک ایمیل رسمی به مدیر شرکت بنویس"));

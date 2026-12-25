@@ -53,19 +53,19 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.2.0.apk
-          (cd dist && sha256sum PromptMate-v1.2.0.apk > PromptMate-v1.2.0.apk.sha256 && cat PromptMate-v1.2.0.apk.sha256)
-      - name: Upload APK to release v1.2.0
+          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.2.1.apk
+          (cd dist && sha256sum PromptMate-v1.2.1.apk > PromptMate-v1.2.1.apk.sha256 && cat PromptMate-v1.2.1.apk.sha256)
+      - name: Upload APK to release v1.2.1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.2.0 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.2.0 --repo "${{ github.repository }}" --title "PromptMate v1.2.0" --notes "نسخه 1.2.0 — موتور هوشمند پرامپت: تشخیص ۱۷ حوزه، تشخیص ابزار مقصد (ChatGPT، Claude، Gemini، Codex، Claude Code، Cursor، OpenCode، Freebuff و ابزارهای تصویر/ویدئو/صدا/تحقیق/محتوا)، انتخاب دستی ابزار مقصد در برنامه، استخراج محدودیت‌ها و تناقض‌های درخواست، راهنمای مخصوص هر حوزه و ابزار، کنترل کیفیت آگاه از ابزار، و مجموعه ارزیابی ۱۰۹ نمونه‌ای. گزارش‌ها: docs/AUDIT-1.2.md و docs/PROMPT-QUALITY-EVALUATION.md"
-          gh release upload v1.2.0 dist/PromptMate-v1.2.0.apk dist/PromptMate-v1.2.0.apk.sha256 --clobber --repo "${{ github.repository }}"
+          gh release view v1.2.1 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.2.1 --repo "${{ github.repository }}" --title "PromptMate v1.2.1" --notes "نسخه 1.2.1 — رفع باگ سؤال شفاف‌ساز: کلمه‌هایی مثل «سایت» و «ایمیل» که فقط نوع کار را می‌گویند دیگر «جزئیات مشخص» حساب نمی‌شوند؛ درخواست‌هایی مثل «سایت سه بعدی رایگان» حالا به مرحله سؤال می‌روند. بقیه تغییرات مثل 1.2.0 است."
+          gh release upload v1.2.1 dist/PromptMate-v1.2.1.apk dist/PromptMate-v1.2.1.apk.sha256 --clobber --repo "${{ github.repository }}"
       - name: Commit APK to dist
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add dist/PromptMate-v1.2.0.apk dist/PromptMate-v1.2.0.apk.sha256
-          git commit -m 'build: add signed APK v1.2.0' || true
+          git add dist/PromptMate-v1.2.1.apk dist/PromptMate-v1.2.1.apk.sha256
+          git commit -m 'build: add signed APK v1.2.1' || true
           git pull --rebase
           git push
