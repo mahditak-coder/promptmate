@@ -53,18 +53,18 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.1.0.apk
-      - name: Upload APK to release v1.1.0
+          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.1.1.apk
+      - name: Upload APK to release v1.1.1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.1.0 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.1.0 --repo "${{ github.repository }}" --title "PromptMate v1.1.0" --notes "نسخه 1.1.0: موتور پرامپت نوع‌آگاه، کنترل کیفیت با یک اصلاح خودکار، پروفایل شخصی، لغو عملیات، تاریخچه جستجوپذیر با موردعلاقه‌ها و اصلاحات امنیتی/شناور."
-          gh release upload v1.1.0 dist/PromptMate-v1.1.0.apk --clobber --repo "${{ github.repository }}"
+          gh release view v1.1.1 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.1.1 --repo "${{ github.repository }}" --title "PromptMate v1.1.1" --notes "نسخه 1.1.1: اصلاح پاسخ خالی مدل‌های استدلالی (تلاش دوباره بدون سقف توکن)، آیکون شناور پشت صفحه‌های PromptMate پنهان می‌شود، حذف خط قرمز غلط‌یاب از متن پرامپت."
+          gh release upload v1.1.1 dist/PromptMate-v1.1.1.apk --clobber --repo "${{ github.repository }}"
       - name: Commit APK to dist
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add dist/PromptMate-v1.1.0.apk
-          git commit -m 'build: add signed APK v1.1.0' || true
+          git add dist/PromptMate-v1.1.1.apk
+          git commit -m 'build: add signed APK v1.1.1' || true
           git pull --rebase
           git push
