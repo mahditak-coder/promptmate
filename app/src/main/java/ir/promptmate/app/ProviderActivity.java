@@ -40,6 +40,8 @@ public class ProviderActivity extends Activity {
     public static final String EXTRA_ID = "provider_id";
     public static final String NEW = "__new__";
 
+    private static final int REQ = 0; // reserved
+
     private SettingsStore store;
     private SecretVault vault;
     private Provider provider;
@@ -426,7 +428,11 @@ public class ProviderActivity extends Activity {
         if (p == null) return;
         String typed = typedKey();
         if (!typed.isEmpty()) {
-            vault.putSecret(PromptPanelView.secretName(p.id), typed);
+            boolean saved = vault.putSecret(PromptPanelView.secretName(p.id), typed);
+            if (!saved) {
+                showResult("کلید API ذخیره نشد (خطای Keystore دستگاه). دوباره تلاش کن.", Ui.DANGER);
+                return;
+            }
         }
         store.upsertProvider(p);
         if (activate || isNew) {

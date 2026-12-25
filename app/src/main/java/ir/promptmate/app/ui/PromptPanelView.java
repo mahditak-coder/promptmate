@@ -30,8 +30,11 @@ import java.util.concurrent.Executors;
 import ir.promptmate.app.R;
 import ir.promptmate.app.ai.AiClient;
 import ir.promptmate.app.ai.AiException;
+import ir.promptmate.app.ai.CancelToken;
 import ir.promptmate.app.ai.Clarification;
+import ir.promptmate.app.ai.IntentAnalyzer;
 import ir.promptmate.app.ai.PromptEngine;
+import ir.promptmate.app.ai.PromptQuality;
 import ir.promptmate.app.ai.Provider;
 import ir.promptmate.app.data.SettingsStore;
 import ir.promptmate.app.security.SecretVault;
@@ -39,6 +42,14 @@ import ir.promptmate.app.security.SecretVault;
 /**
  * The main prompt-making panel. It is used on the home screen and inside the floating window,
  * so the two share exactly the same logic and look.
+ *
+ * Flow for one request:
+ *   1. IntentAnalyzer reads the request (task type + whether questions are likely needed).
+ *      A clear request goes straight to the prompt call: one API request, not two.
+ *   2. Only a vague request and only when the "clarifying questions" switch is on:
+ *      a small JSON call asks the model for 1-3 short questions with options.
+ *   3. The prompt call uses the task-specific instructions and the relevant profile fields.
+ *   4. PromptQuality checks the answer; hard problems get exactly one corrective retry.
  */
 public class PromptPanelView extends LinearLayout {
     public interface Host {
@@ -79,8 +90,10 @@ public class PromptPanelView extends LinearLayout {
     private TextView regenBtn;
     private TextView errorText;
     private TextView settingsLink;
+    private TextView retryBtn;
     private ProgressBar progress;
     private TextView progressLabel;
+    private TextView cancelBtn;
     private LinearLayout clarifyBox;
     private LinearLayout clarifyQuestions;
     private TextView clarifyToggle;
@@ -94,6 +107,16 @@ public class PromptPanelView extends LinearLayout {
     private List<String[]> clarifyOptionValues;
     private List<Clarification.Answer> lastAnswers;
     private String lastAnswersRequest;
+
+    // Saved version of the result, so manual edits are kept in the history item.
+    private String savedHistoryId;
+    private String savedPrompt;
+
+    // Last started job, so "تلاش دوباره" repeats exactly the same request.
+    private String lastReq;
+    private List<Clarification.Answer> lastLaunchAnswers;
+    private boolean lastLaunchClarify;
+    private volatile CancelToken cancelToken;
 
     private SpeechRecognizer recognizer;
     private boolean listening = false;
@@ -247,9 +270,16 @@ public class PromptPanelView extends LinearLayout {
         settingsLink.setVisibility(GONE);
         settingsLink.setOnClickListener(v -> host.onOpenSettings());
         errorBox.addView(settingsLink, Ui.lpMatchWrap());
+        retryBtn = Ui.button(ctx, "تلاش دوباره", 1);
+        retryBtn.setTextSize(13.5f);
+        retryBtn.setVisibility(GONE);
+        retryBtn.setOnClickListener(v -> retry());
+        LinearLayout.LayoutParams rlp = Ui.lpMatchWrap();
+        rlp.topMargin = d(10);
+        errorBox.addView(retryBtn, rlp);
         addView(errorBox, Ui.lpTop(d(12)));
 
-        // Progress
+        // Progress with a cancel button.
         progressBox = new LinearLayout(ctx);
         progressBox.setOrientation(VERTICAL);
         progressBox.setLayoutDirection(LAYOUT_DIRECTION_RTL);
@@ -258,9 +288,15 @@ public class PromptPanelView extends LinearLayout {
         progress.setIndeterminate(true);
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
         progressBox.addView(progress, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, d(4)));
+        LinearLayout progressRow = Ui.row(ctx);
+        progressRow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
         progressLabel = Ui.text(ctx, "در حال ساخت پرامپت…", 12, Ui.MUTED, false);
-        progressLabel.setPadding(0, d(8), 0, 0);
-        progressBox.addView(progressLabel, Ui.lpMatchWrap());
+        progressRow.addView(progressLabel, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        cancelBtn = Ui.pill(ctx, "لغو", false);
+        cancelBtn.setTextSize(12);
+        cancelBtn.setOnClickListener(v -> cancelWork());
+        progressRow.addView(cancelBtn);
+        progressBox.addView(progressRow, Ui.lpTop(d(6)));
         addView(progressBox, Ui.lpTop(d(14)));
 
         // Result card
@@ -306,6 +342,7 @@ public class PromptPanelView extends LinearLayout {
         shareBtn.setOnClickListener(v -> {
             String t = resultText.getText().toString().trim();
             if (t.isEmpty()) return;
+            commitEdits();
             host.onShare(t);
         });
         LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f);
@@ -431,7 +468,8 @@ public class PromptPanelView extends LinearLayout {
                 String label = val == null ? "خودت تصمیم بگیر" : val;
                 TextView opt = Ui.text(ctx, label, 13.5f, Ui.TEXT, false);
                 opt.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-                opt.setPadding(d(12), d(11), d(12), d(11));
+                opt.setPadding(d(12), d(12), d(12), d(12));
+                opt.setMinimumHeight(d(48));
                 opt.setLineSpacing(0, 1.2f);
                 opt.setClickable(true);
                 opt.setFocusable(true);
@@ -451,6 +489,7 @@ public class PromptPanelView extends LinearLayout {
         }
         clarifyBox.setVisibility(VISIBLE);
         resultBox.setVisibility(GONE);
+        Ui.animateIn(clarifyBox);
     }
 
     private void selectOption(int qi, String val) {
@@ -515,6 +554,12 @@ public class PromptPanelView extends LinearLayout {
     }
 
     public void loadHistory(String request, String prompt) {
+        loadHistory(null, request, prompt);
+    }
+
+    /** Loads a history item; edits made here are saved back on the same item. */
+    public void loadHistory(String historyId, String request, String prompt) {
+        commitEdits();
         hideError();
         hideClarify();
         lastAnswers = null;
@@ -528,8 +573,12 @@ public class PromptPanelView extends LinearLayout {
         if (prompt != null && !prompt.isEmpty()) {
             resultText.setText(prompt);
             resultBox.setVisibility(VISIBLE);
+            savedHistoryId = historyId;
+            savedPrompt = prompt;
         } else {
             resultBox.setVisibility(GONE);
+            savedHistoryId = null;
+            savedPrompt = null;
         }
     }
 
@@ -544,9 +593,21 @@ public class PromptPanelView extends LinearLayout {
 
     // ---------------------------------------------------------------- actions
 
+    /** Saves the edited prompt on the history item, so the final version is kept, not only the first one. */
+    private void commitEdits() {
+        if (savedHistoryId == null || savedPrompt == null) return;
+        String now = resultText == null ? "" : resultText.getText().toString().trim();
+        if (now.isEmpty() || now.equals(savedPrompt)) return;
+        if (store.updateHistoryPrompt(savedHistoryId, now)) {
+            savedPrompt = now;
+            host.onPromptSaved();
+        }
+    }
+
     private void onCopy() {
         String t = resultText.getText().toString().trim();
         if (t.isEmpty()) return;
+        commitEdits();
         Ui.copyToClipboard(ctx, t);
         copyBtn.setText("کپی شد ✓");
         main.postDelayed(() -> {
@@ -555,6 +616,7 @@ public class PromptPanelView extends LinearLayout {
     }
 
     private void backToInput() {
+        commitEdits();
         hideError();
         hideClarify();
         resultBox.setVisibility(GONE);
@@ -573,24 +635,41 @@ public class PromptPanelView extends LinearLayout {
         micBtn.setEnabled(!b);
         micBtn.setAlpha(b ? 0.6f : 1f);
         progressBox.setVisibility(b ? VISIBLE : GONE);
+        cancelBtn.setEnabled(true);
+        cancelBtn.setText("لغو");
         if (b) {
             resultBox.setVisibility(GONE);
+            retryBtn.setVisibility(GONE);
             if (progressLabel != null) progressLabel.setText("در حال ساخت پرامپت…");
         }
+    }
+
+    private void cancelWork() {
+        CancelToken t = cancelToken;
+        if (t == null || !busy) return;
+        t.cancel();
+        cancelBtn.setEnabled(false);
+        cancelBtn.setText("در حال لغو…");
+        if (progressLabel != null) progressLabel.setText("در حال لغو…");
     }
 
     private void hideError() {
         errorBox.setVisibility(GONE);
         settingsLink.setVisibility(GONE);
+        retryBtn.setVisibility(GONE);
     }
 
     private void showError(String msg, boolean showSettingsLink) {
         errorText.setText(msg);
         settingsLink.setVisibility(showSettingsLink ? VISIBLE : GONE);
+        retryBtn.setVisibility(GONE);
         errorBox.setVisibility(VISIBLE);
     }
 
-    /** Builds the prompt. A second tap while waiting is ignored, so no duplicate requests are sent. */
+    /**
+     * Builds the prompt. A second tap while waiting is ignored, so no duplicate requests are sent.
+     * Clear requests go straight to the prompt call; only vague ones may get short questions.
+     */
     public void build() {
         if (busy) return;
         final String req = input.getText().toString().trim();
@@ -599,8 +678,10 @@ public class PromptPanelView extends LinearLayout {
             input.requestFocus();
             return;
         }
+        commitEdits();
         hideClarify();
-        launch(req, null, clarifyOn);
+        boolean ask = clarifyOn && IntentAnalyzer.shouldClarify(req);
+        launch(req, null, ask);
     }
 
     /** Regenerates the prompt; reuses the answers that were already given for the same request. */
@@ -612,11 +693,19 @@ public class PromptPanelView extends LinearLayout {
             input.requestFocus();
             return;
         }
+        commitEdits();
         if (lastAnswers != null && lastAnswersRequest != null && req.equals(lastAnswersRequest)) {
             startFinal(req, lastAnswers);
         } else {
             build();
         }
+    }
+
+    /** Repeats the last job after a network or server error. */
+    private void retry() {
+        if (busy || lastReq == null) return;
+        hideError();
+        launch(lastReq, lastLaunchAnswers, lastLaunchClarify);
     }
 
     private void startFinal(String req, List<Clarification.Answer> answers) {
@@ -639,6 +728,11 @@ public class PromptPanelView extends LinearLayout {
         final String model = p.modelId.trim();
         final String lang = store.language();
         final String det = detail;
+        final CancelToken token = new CancelToken();
+        cancelToken = token;
+        lastReq = req;
+        lastLaunchAnswers = answers;
+        lastLaunchClarify = askClarify;
 
         hideError();
         setBusy(true);
@@ -646,7 +740,7 @@ public class PromptPanelView extends LinearLayout {
         Ui.hideKeyboard(this);
         stopListening(false);
 
-        exec.execute(() -> runBuild(p, key, model, req, lang, det, answers, askClarify));
+        exec.execute(() -> runBuild(p, key, model, req, lang, det, answers, askClarify, token));
     }
 
     private void postProgress(final String text) {
@@ -657,14 +751,15 @@ public class PromptPanelView extends LinearLayout {
 
     private void runBuild(final Provider p, final String key, final String model, final String req,
                           final String lang, final String det, final List<Clarification.Answer> answers,
-                          final boolean askClarify) {
+                          final boolean askClarify, final CancelToken cancel) {
         try {
-            if (askClarify) {
+            final IntentAnalyzer.Analysis analysis = IntentAnalyzer.analyze(req);
+            if (askClarify && analysis.needsClarify) {
                 postProgress("در حال بررسی درخواست…");
                 String rawQ = AiClient.chat(p, key, model,
                         PromptEngine.clarifySystemPrompt(lang),
                         PromptEngine.clarifyUserMessage(req, lang),
-                        PromptEngine.CLARIFY_TEMPERATURE, PromptEngine.CLARIFY_MAX_TOKENS);
+                        PromptEngine.CLARIFY_TEMPERATURE, PromptEngine.CLARIFY_MAX_TOKENS, cancel);
                 final Clarification c = Clarification.parse(rawQ);
                 if (c.needMore()) {
                     main.post(() -> {
@@ -677,13 +772,24 @@ public class PromptPanelView extends LinearLayout {
                 }
             }
             final boolean useAnswers = answers != null && !answers.isEmpty();
-            postProgress("در حال ساخت پرامپت…");
-            String system = PromptEngine.systemPrompt(lang, det);
+            final String profileBlock = store.profile().forRequest(req, analysis.type);
+            final String system = PromptEngine.systemPrompt(lang, det, analysis.type);
             String user = useAnswers
-                    ? PromptEngine.userMessageWithAnswers(req, lang, det, answers)
-                    : PromptEngine.userMessage(req, lang, det);
-            String raw = AiClient.chat(p, key, model, system, user, PromptEngine.TEMPERATURE, PromptEngine.maxTokens(det));
-            final String cleaned = PromptEngine.cleanOutput(raw);
+                    ? PromptEngine.userMessageWithAnswers(req, lang, det, answers, analysis, profileBlock)
+                    : PromptEngine.userMessage(req, lang, det, analysis, profileBlock);
+            postProgress("در حال ساخت پرامپت…");
+            String raw = AiClient.chat(p, key, model, system, user, PromptEngine.TEMPERATURE, PromptEngine.maxTokens(det), cancel);
+
+            // Quality control: deterministic checks, then at most one corrective retry.
+            PromptQuality.Report qc = PromptQuality.check(req, raw, det);
+            if (qc.needsRetry() && !cancel.isCancelled()) {
+                postProgress("در حال اصلاح پرامپت…");
+                String retryUser = user + PromptQuality.retryInstruction(qc.hard);
+                String raw2 = AiClient.chat(p, key, model, system, retryUser, PromptEngine.TEMPERATURE, PromptEngine.maxTokens(det), cancel);
+                PromptQuality.Report qc2 = PromptQuality.check(req, raw2, det);
+                if (!qc2.cleaned.trim().isEmpty()) qc = qc2;
+            }
+            final String cleaned = qc.cleaned.trim();
             if (cleaned.isEmpty()) {
                 throw new AiException("پاسخ خالی از مدل دریافت شد. دوباره تلاش کنید یا مدل دیگری انتخاب کنید.");
             }
@@ -692,23 +798,35 @@ public class PromptPanelView extends LinearLayout {
                 setBusy(false);
                 lastAnswers = useAnswers ? answers : null;
                 lastAnswersRequest = useAnswers ? req : null;
+                savedPrompt = cleaned;
+                savedHistoryId = store.addHistory(req, cleaned, p.displayName() + " · " + p.kindLabel(), model);
                 resultText.setText(cleaned);
                 resultBox.setVisibility(VISIBLE);
-                store.addHistory(req, cleaned, p.displayName() + " · " + p.kindLabel(), model);
+                Ui.animateIn(resultBox);
                 host.onPromptSaved();
             });
         } catch (final AiException e) {
             main.post(() -> {
                 if (isDetached()) return;
                 setBusy(false);
+                if (cancel.isCancelled()) {
+                    host.onToast("ساخت پرامپت لغو شد.");
+                    return;
+                }
                 boolean cfg = e.httpCode == 401 || e.httpCode == 403 || e.httpCode == 404 || e.httpCode == 400;
                 showError(e.userMessage(), cfg);
+                if (!cfg) retryBtn.setVisibility(VISIBLE);
             });
         } catch (final Throwable t) {
             main.post(() -> {
                 if (isDetached()) return;
                 setBusy(false);
+                if (cancel.isCancelled()) {
+                    host.onToast("ساخت پرامپت لغو شد.");
+                    return;
+                }
                 showError("خطای غیرمنتظره در ساخت پرامپت: " + String.valueOf(t.getMessage()), false);
+                retryBtn.setVisibility(VISIBLE);
             });
         }
     }
@@ -871,6 +989,9 @@ public class PromptPanelView extends LinearLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        commitEdits();
+        CancelToken t = cancelToken;
+        if (t != null) t.cancel();
         cancelledByUser = true;
         if (recognizer != null) {
             try {
