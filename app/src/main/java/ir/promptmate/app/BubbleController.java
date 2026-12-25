@@ -50,6 +50,16 @@ public final class BubbleController {
         send(c, FloatingService.ACTION_STOP);
     }
 
+    /** Hides the bubble while a PromptMate screen is in front; the user's setting is kept. */
+    public static void suspendBubble(Context c) {
+        send(c, FloatingService.ACTION_SUSPEND);
+    }
+
+    /** Shows the bubble again after PromptMate leaves the front, unless the user hid or disabled it. */
+    public static void resumeBubble(Context c) {
+        send(c, FloatingService.ACTION_RESUME);
+    }
+
     private static void send(Context c, String action) {
         Intent i = new Intent(c, FloatingService.class).setAction(action);
         try {
@@ -59,6 +69,7 @@ public final class BubbleController {
                 c.startService(i);
             }
         } catch (Exception e) {
+            // On Android 12+ a foreground service can still start while the app is visible.
             try {
                 c.startService(i);
             } catch (Exception ignored) {
