@@ -22,6 +22,7 @@ public final class SettingsStore {
     private static final String K_LANG = "language";
     private static final String K_DETAIL = "detail";
     private static final String K_CLARIFY = "clarify";
+    private static final String K_TARGET_TOOL = "target_tool";
     private static final String K_HISTORY = "history";
     private static final String K_PROFILE = "profile";
     private static final String K_BUBBLE_X = "bubble_x";
@@ -153,6 +154,15 @@ public final class SettingsStore {
 
     public void setClarify(boolean v) {
         prefs.edit().putBoolean(K_CLARIFY, v).apply();
+    }
+
+    /** Target tool selected by the user; "auto" means detect from the request text. */
+    public String targetTool() {
+        return prefs.getString(K_TARGET_TOOL, "auto");
+    }
+
+    public void setTargetTool(String v) {
+        prefs.edit().putString(K_TARGET_TOOL, v == null || v.trim().isEmpty() ? "auto" : v.trim()).apply();
     }
 
     // ----------------------------------------------------------- profile
