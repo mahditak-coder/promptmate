@@ -14,6 +14,7 @@ import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
@@ -143,6 +144,7 @@ public final class Ui {
         TextView tv = text(c, label, 13, selected ? 0xFFFFFFFF : MUTED, selected);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(c, 14), dp(c, 8), dp(c, 14), dp(c, 8));
+        tv.setMinimumHeight(dp(c, 44));
         stylePill(tv, selected, c);
         return tv;
     }
@@ -152,6 +154,7 @@ public final class Ui {
         TextView tv = text(c, label, 12.5f, selected ? ACCENT_TEXT : MUTED, selected);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(dp(c, 14), dp(c, 7), dp(c, 14), dp(c, 7));
+        tv.setMinimumHeight(dp(c, 42));
         styleSeg(tv, selected, c);
         return tv;
     }
@@ -169,7 +172,8 @@ public final class Ui {
         // kind: 0 = primary gradient, 1 = secondary, 2 = danger
         TextView tv = text(c, label, 15, TEXT, true);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(c, 16), dp(c, 14), dp(c, 16), dp(c, 14));
+        tv.setPadding(dp(c, 16), dp(c, 12), dp(c, 16), dp(c, 12));
+        tv.setMinimumHeight(dp(c, 48));
         if (kind == 0) {
             tv.setBackground(ripple(gradient(ACCENT, ACCENT_BLUE, c, 18)));
             tv.setTextColor(0xFFFFFFFF);
@@ -188,6 +192,15 @@ public final class Ui {
     public static void setButtonEnabled(TextView b, boolean enabled) {
         b.setEnabled(enabled);
         b.setAlpha(enabled ? 1f : 0.45f);
+    }
+
+    /** Subtle enter animation for cards (result, question card). */
+    public static void animateIn(View v) {
+        if (v == null) return;
+        v.setAlpha(0f);
+        v.setTranslationY(dp(v.getContext(), 8));
+        v.animate().alpha(1f).translationY(0f).setDuration(200)
+                .setInterpolator(new DecelerateInterpolator()).start();
     }
 
     // ------------------------------------------------------------- containers
