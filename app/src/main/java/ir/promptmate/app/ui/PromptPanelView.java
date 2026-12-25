@@ -212,6 +212,7 @@ public class PromptPanelView extends LinearLayout {
 
         micBtn = Ui.pill(ctx, "میکروفون", false);
         micBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_mic, 0, 0, 0);
+        micBtn.getCompoundDrawablesRelative()[0].setTint(Ui.TEXT);
         micBtn.setCompoundDrawablePadding(d(6));
         micBtn.setPadding(d(14), d(12), d(14), d(12));
         micBtn.setOnClickListener(v -> onMicClick());
@@ -1048,6 +1049,8 @@ public class PromptPanelView extends LinearLayout {
         micBtn.setText(on ? "در حال شنیدن…" : "میکروفون");
         Ui.stylePill(micBtn, on, ctx);
         micBtn.setTextColor(on ? 0xFFFFFFFF : Ui.MUTED);
+        android.graphics.drawable.Drawable micIcon = micBtn.getCompoundDrawablesRelative()[0];
+        if (micIcon != null) micIcon.setTint(on ? 0xFFFFFFFF : Ui.TEXT);
     }
 
     private String speechErrorText(int error) {
