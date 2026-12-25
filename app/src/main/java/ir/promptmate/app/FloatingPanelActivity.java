@@ -93,7 +93,7 @@ public class FloatingPanelActivity extends Activity implements PromptPanelView.H
 
         // Small drag handle: tells the user this is a sheet, not a full screen.
         View handle = new View(this);
-        handle.setBackground(Ui.solid(0xFF3A465C, this, 500));
+        handle.setBackground(Ui.solid(0xFFC9BFAE, this, 500));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(36), dp(4));
         hlp.gravity = Gravity.CENTER_HORIZONTAL;
         hlp.bottomMargin = dp(10);
@@ -121,7 +121,7 @@ public class FloatingPanelActivity extends Activity implements PromptPanelView.H
 
         ImageView close = new ImageView(this);
         close.setImageResource(R.drawable.ic_close);
-        close.setColorFilter(0xFFFFFFFF);
+        close.setColorFilter(Ui.MUTED);
         close.setBackground(Ui.ripple(Ui.solid(Ui.SURFACE2, this, 500)));
         close.setPadding(dp(10), dp(10), dp(10), dp(10));
         close.setContentDescription("بستن پنجره");

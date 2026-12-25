@@ -29,8 +29,7 @@ public class ProfileActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        Ui.lightSystemBars(getWindow(), Ui.BG);
         store = new SettingsStore(this);
 
         LinearLayout root = new LinearLayout(this);
