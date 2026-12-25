@@ -323,7 +323,9 @@ public class PromptPanelView extends LinearLayout {
         int rp = d(14);
         resultText.setPadding(rp, rp, rp, rp);
         resultText.setGravity(Gravity.TOP | Gravity.START);
-        resultText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        // NO_SUGGESTIONS also stops the keyboard spell-check underline under Persian words.
+        resultText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         resultText.setMinLines(5);
         resultText.setMaxLines(14);
         resultText.setLineSpacing(0, 1.35f);
@@ -756,10 +758,17 @@ public class PromptPanelView extends LinearLayout {
             final IntentAnalyzer.Analysis analysis = IntentAnalyzer.analyze(req);
             if (askClarify && analysis.needsClarify) {
                 postProgress("در حال بررسی درخواست…");
-                String rawQ = AiClient.chat(p, key, model,
-                        PromptEngine.clarifySystemPrompt(lang),
-                        PromptEngine.clarifyUserMessage(req, lang),
-                        PromptEngine.CLARIFY_TEMPERATURE, PromptEngine.CLARIFY_MAX_TOKENS, cancel);
+                String rawQ;
+                try {
+                    rawQ = AiClient.chat(p, key, model,
+                            PromptEngine.clarifySystemPrompt(lang),
+                            PromptEngine.clarifyUserMessage(req, lang),
+                            PromptEngine.CLARIFY_TEMPERATURE, PromptEngine.CLARIFY_MAX_TOKENS, cancel);
+                } catch (AiException e) {
+                    if (cancel.isCancelled()) throw e;
+                    // Questions are optional. If this small call fails, build the prompt directly.
+                    rawQ = null;
+                }
                 final Clarification c = Clarification.parse(rawQ);
                 if (c.needMore()) {
                     main.post(() -> {
