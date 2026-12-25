@@ -3,18 +3,23 @@
 دستیار شخصی پرامپت‌نویسی برای اندروید. هر خواسته‌ای را به زبان طبیعی می‌نویسی (تایپ یا میکروفون)، یک پرامپت کوتاه، حرفه‌ای، دقیق و آماده‌ی کپی می‌گیری و با یک لمس آن را کپی یا به هر برنامه‌ای ارسال می‌کنی.
 
 - فقط برای استفاده شخصی؛ بدون حساب کاربری، بدون سرور اختصاصی، بدون تبلیغات و بدون ردیابی.
-- اپ اندروید بومی (Java، بدون کتابخانه Runtime خارجی، بدون AndroidX) با APK حدود ۷۰ کیلوبایت.
+- اپ اندروید بومی (Java، بدون کتابخانه Runtime خارجی، بدون AndroidX) با APK حدود ۸۵ کیلوبایت.
 - آیکون شناور روی همه برنامه‌ها، با جابه‌جایی، جمع/باز شدن، پنهان‌سازی موقت و ذخیره موقعیت.
 
 ## دانلود APK
 
-آخرین APK امضاشده (نسخه **1.2.1**) در بخش Releases همین مخزن قرار دارد:
+آخرین APK امضاشده (نسخه **1.2.2**) در بخش Releases همین مخزن قرار دارد:
 
-- [PromptMate-v1.2.1.apk](https://github.com/mahditak-coder/promptmate/releases/download/v1.2.1/PromptMate-v1.2.1.apk)
-- [PromptMate-v1.2.1.apk.sha256](https://github.com/mahditak-coder/promptmate/releases/download/v1.2.1/PromptMate-v1.2.1.apk.sha256)
+- [PromptMate-v1.2.2.apk](https://github.com/mahditak-coder/promptmate/releases/download/v1.2.2/PromptMate-v1.2.2.apk)
+- [PromptMate-v1.2.2.apk.sha256](https://github.com/mahditak-coder/promptmate/releases/download/v1.2.2/PromptMate-v1.2.2.apk.sha256)
 - [صفحه Releases](https://github.com/mahditak-coder/promptmate/releases)
 
-نسخه 1.2.1 روی 1.2.0 و نسخه‌های قبل به‌روزرسانی درجا می‌شود (همان امضا) و تاریخچه و تنظیمات حفظ می‌شوند.
+نسخه 1.2.2 روی نسخه‌های قبل به‌روزرسانی درجا می‌شود (همان امضا) و تاریخچه و تنظیمات حفظ می‌شوند.
+
+## تغییرات نسخه 1.2.2 — رنگ‌بندی روشن کرم/کاغذی
+- **پالت روشن و گرم:** پس‌زمینه کرم/کاغذی، کارت‌های شیری، متن تیره و اکسنت سبز آرام به‌جای سرمه‌ای و بنفش تیره.
+- نوار وضعیت و ناوبری روشن با آیکون‌های تیره؛ دیالوگ‌ها با تم روشن سیستم؛ آیکون برنامه، آیکون دکمه‌ها و پنجره شناور هماهنگ شدند.
+- منطق برنامه و تست‌ها مثل نسخه 1.2.1 است.
 
 ## تغییرات نسخه 1.2.1 — رفع باگ سؤال شفاف‌ساز
 - **سؤال شفاف‌ساز حالا برای درخواست‌هایی مثل «سایت سه بعدی رایگان» پرسیده می‌شود:** کلمه‌هایی مثل «سایت»، «وبلاگ» و «ایمیل» که فقط نوع کار یا کانال را می‌گویند، دیگر «جزئیات مشخص» حساب نمی‌شوند. قبلاً همین یک کلمه باعث می‌شد مرحله سؤال کامل رد شود.
@@ -78,14 +83,14 @@
 | مورد | مقدار |
 |---|---|
 | نام بسته | `ir.promptmate.app` |
-| نسخه | 1.2.1 (versionCode 7) |
+| نسخه | 1.2.2 (versionCode 8) |
 | حداقل اندروید | 8.0 (API 26) |
 | هدف | Android 14 (API 34) |
 | زبان | Java 17، بدون AndroidX و بدون کتابخانه Runtime خارجی |
 | ساخت | Gradle 8.9، Android Gradle Plugin 8.5.2 |
 | رمزنگاری کلیدها | Android Keystore + AES-256-GCM |
 | ذخیره‌سازی | SharedPreferences خصوصی؛ `allowBackup=false` |
-| حجم APK | حدود ۸۳ کیلوبایت |
+| حجم APK | حدود ۸۵ کیلوبایت |
 | وابستگی Runtime | هیچ |
 
 ## جریان ساخت پرامپت
@@ -151,11 +156,11 @@ gradle assembleRelease
 
 برای امضا با کلید خصوصی خودت، این متغیرهای محیطی را بگذار: `SIGNING_KEYSTORE_PATH`، `SIGNING_STORE_PASSWORD`، `SIGNING_KEY_ALIAS`، `SIGNING_KEY_PASSWORD` (و `SIGNING_KEYSTORE_B64` در CI).
 
-ورک‌فلو `.github/workflows/build-release.yml` با هر تغییر روی `main` تست‌ها را اجرا می‌کند، APK امضاشده و فایل sha256 را می‌سازد، در Release نسخه `v1.2.1` می‌گذارد و در `dist/` هم commit می‌کند.
+ورک‌فلو `.github/workflows/build-release.yml` با هر تغییر روی `main` تست‌ها را اجرا می‌کند، APK امضاشده و فایل sha256 را می‌سازد، در Release نسخه `v1.2.2` می‌گذارد و در `dist/` هم commit می‌کند.
 
 ## نصب و فعال‌سازی آیکون شناور
 
-1. فایل `PromptMate-v1.2.1.apk` را روی گوشی نصب کن (نصب از منبع ناشناس را برای فایل‌منیجر یا مرورگر اجازه بده). روی نسخه‌های 1.0.2 تا 1.2.0 به‌روزرسانی درجا می‌شود.
+1. فایل `PromptMate-v1.2.2.apk` را روی گوشی نصب کن (نصب از منبع ناشناس را برای فایل‌منیجر یا مرورگر اجازه بده). روی نسخه‌های 1.0.2 تا 1.2.1 به‌روزرسانی درجا می‌شود.
 2. برنامه را باز کن و در بخش «آیکون شناور» دکمه «فعال‌سازی آیکون شناور» را بزن.
 3. در صفحه تنظیمات اندروید، گزینه «نمایش روی برنامه‌های دیگر» را برای PromptMate روشن کن و برگرد.
 4. آیکون گرد روی صفحه ظاهر می‌شود. اگر اندروید ۱۳ یا بالاتر است، اجازه اعلان را هم بده تا اعلان دائمی سرویس دیده شود.
@@ -182,7 +187,7 @@ gradle assembleRelease
 
 - **۸۷ تست JVM، همه پاس** (debug و release):
   - ۱۹ `AiClient`، ۸ `PromptEngine`، ۵ `Clarification`، ۶ `IntentAnalyzer`، ۷ `PromptQuality`، ۵ `TaskPrompt`، ۶ `PromptProfile`، ۵ `HistorySearch`، ۵ `CancelAndTransport`، ۴ `QualityCorpus` (۴۰ نمونه در ۱۷ حوزه)، ۶ `TargetTool`، ۹ `EngineV12`، ۲ `EvaluationCorpus` (۱۰۹ نمونه + مقایسه با 1.1.1).
-- جزئیات تست‌ها و APK نسخه 1.2.1: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+- جزئیات تست‌ها و APK نسخه 1.2.2: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 - ارزیابی ۱۰۹ نمونه‌ای و مقایسه 1.1.1 با 1.2.0: [docs/PROMPT-QUALITY-EVALUATION.md](docs/PROMPT-QUALITY-EVALUATION.md).
 - ممیزی فنی و امنیتی 1.2.0: [docs/AUDIT-1.2.md](docs/AUDIT-1.2.md)؛ ممیزی 1.1.0: [docs/AUDIT.md](docs/AUDIT.md)؛ معماری: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - دستور اجرای آزمون کیفیت با مدل واقعی: [docs/QUALITY_TEST.md](docs/QUALITY_TEST.md).
