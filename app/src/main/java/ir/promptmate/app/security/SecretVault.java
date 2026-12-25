@@ -34,16 +34,17 @@ public final class SecretVault {
         this.prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public synchronized void putSecret(String name, String value) {
-        if (name == null || name.isEmpty()) return;
+    /** Returns false when the value could not be encrypted or saved, so callers never claim a false success. */
+    public synchronized boolean putSecret(String name, String value) {
+        if (name == null || name.isEmpty()) return false;
         if (value == null || value.trim().isEmpty()) {
             prefs.edit().remove(name).apply();
-            return;
+            return true;
         }
         String enc = encrypt(value.trim());
-        if (enc != null) {
-            prefs.edit().putString(name, enc).apply();
-        }
+        if (enc == null) return false;
+        prefs.edit().putString(name, enc).apply();
+        return true;
     }
 
     public synchronized String getSecret(String name) {
