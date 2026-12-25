@@ -217,11 +217,11 @@ public class FloatingService extends Service {
         box.addView(b, new LinearLayout.LayoutParams(d(BUBBLE_SIZE_DP), d(BUBBLE_SIZE_DP)));
 
         FrameLayout h = new FrameLayout(this);
-        h.setBackground(Ui.ripple(Ui.outlined(0xF2182030, 0xFF3A465C, this, 500)));
+        h.setBackground(Ui.ripple(Ui.outlined(Ui.SURFACE2, Ui.STROKE, this, 500)));
         h.setContentDescription("پنهان کردن موقت آیکون");
         ImageView ci = new ImageView(this);
         ci.setImageResource(R.drawable.ic_close);
-        ci.setColorFilter(0xFFFFFFFF);
+        ci.setColorFilter(Ui.TEXT);
         h.addView(ci, new FrameLayout.LayoutParams(d(15), d(15), Gravity.CENTER));
         h.setOnClickListener(v -> {
             store.setBubbleHidden(true);
