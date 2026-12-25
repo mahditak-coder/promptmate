@@ -14,6 +14,7 @@ import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -30,7 +31,8 @@ import java.util.Locale;
  * Design system and visual toolkit. The whole UI is built in code to keep the APK tiny and fast.
  *
  * Tokens: 4dp spacing grid, 3 radius levels (14 fields, 18-20 buttons/pills, 26-28 cards),
- * one accent gradient (violet to blue), 4 text colors (text, muted, hint, accent).
+ * a warm paper light palette with one accent gradient (deep green to blue-teal) and
+ * 4 text colors (text, muted, hint, accent).
  */
 public final class Ui {
     private Ui() {
@@ -38,25 +40,25 @@ public final class Ui {
 
     // ---------------------------------------------------------------- colors
 
-    public static final int BG = 0xFF090D15;
-    public static final int SURFACE = 0xFF111827;
-    public static final int SURFACE2 = 0xFF192233;
-    public static final int STROKE = 0xFF263246;
-    public static final int STROKE_SOFT = 0xFF1D2739;
-    public static final int TEXT = 0xFFF4F6FB;
-    public static final int MUTED = 0xFF9AA7BC;
-    public static final int HINT = 0xFF6C7990;
-    public static final int ACCENT = 0xFF7B61FF;
-    public static final int ACCENT_BLUE = 0xFF3F8CFF;
-    public static final int ACCENT2 = 0xFF19C3E6;
-    public static final int ACCENT_SOFT = 0xFF232447;
-    public static final int ACCENT_TEXT = 0xFFC9C0FF;
-    public static final int DANGER = 0xFFFF6B7A;
-    public static final int DANGER_SOFT = 0x1FFF6B7A;
-    public static final int DANGER_STROKE = 0x66FF6B7A;
-    public static final int OK = 0xFF35D6A4;
-    public static final int OK_SOFT = 0x1F35D6A4;
-    public static final int WARN = 0xFFFFB65C;
+    public static final int BG = 0xFFF6F1E7;
+    public static final int SURFACE = 0xFFFFFDF8;
+    public static final int SURFACE2 = 0xFFEFE8DA;
+    public static final int STROKE = 0xFFE0D6C3;
+    public static final int STROKE_SOFT = 0xFFEAE2D2;
+    public static final int TEXT = 0xFF2B2620;
+    public static final int MUTED = 0xFF665E53;
+    public static final int HINT = 0xFF7F7567;
+    public static final int ACCENT = 0xFF2F7A66;
+    public static final int ACCENT_BLUE = 0xFF2C7E9E;
+    public static final int ACCENT2 = 0xFF3D9480;
+    public static final int ACCENT_SOFT = 0xFFE2EDE8;
+    public static final int ACCENT_TEXT = 0xFF1E5B4A;
+    public static final int DANGER = 0xFFB3402F;
+    public static final int DANGER_SOFT = 0x14B3402F;
+    public static final int DANGER_STROKE = 0x66B3402F;
+    public static final int OK = 0xFF1F7A55;
+    public static final int OK_SOFT = 0x1F1F7A55;
+    public static final int WARN = 0xFF9C5F16;
 
     // ---------------------------------------------------------------- shapes
 
@@ -85,13 +87,23 @@ public final class Ui {
     }
 
     public static Drawable ripple(Drawable content) {
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), content, null);
+        return new RippleDrawable(ColorStateList.valueOf(0x29000000), content, null);
+    }
+
+    /** Light status and navigation bar icons, matching the paper background. */
+    public static void lightSystemBars(Window w, int bg) {
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        View decor = w.getDecorView();
+        int flags = decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 27) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(flags);
     }
 
     /** Soft top fade used behind the home header. */
     public static Drawable headerWash(Context c) {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF151C33, 0xFF0D1220, BG});
+                new int[]{0xFFFFFBF3, 0xFFF9F4EA, BG});
         g.setShape(GradientDrawable.RECTANGLE);
         return g;
     }
