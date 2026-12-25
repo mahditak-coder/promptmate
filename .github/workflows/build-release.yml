@@ -1,6 +1,15 @@
 name: Build APK
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
+      - 'dist/**'
+      - '*.md'
   workflow_dispatch:
 
 permissions:
@@ -26,6 +35,33 @@ jobs:
           curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
           unzip -q /tmp/gradle.zip -d /opt/gradle
           echo "/opt/gradle/gradle-8.9/bin" >> $GITHUB_PATH
+      - name: Apply pending UI patch
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/ir/promptmate/app/ui/PromptPanelView.java")
+          s = p.read_text(encoding="utf-8")
+          a1 = '        micBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_mic, 0, 0, 0);\n        micBtn.setCompoundDrawablePadding(d(6));'
+          b1 = '        micBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_mic, 0, 0, 0);\n        micBtn.getCompoundDrawablesRelative()[0].setTint(Ui.TEXT);\n        micBtn.setCompoundDrawablePadding(d(6));'
+          a2 = '        Ui.stylePill(micBtn, on, ctx);\n        micBtn.setTextColor(on ? 0xFFFFFFFF : Ui.MUTED);'
+          b2 = '        Ui.stylePill(micBtn, on, ctx);\n        micBtn.setTextColor(on ? 0xFFFFFFFF : Ui.MUTED);\n        android.graphics.drawable.Drawable micIcon = micBtn.getCompoundDrawablesRelative()[0];\n        if (micIcon != null) micIcon.setTint(on ? 0xFFFFFFFF : Ui.TEXT);'
+          if a1 in s and a2 in s:
+              s = s.replace(a1, b1).replace(a2, b2)
+              p.write_text(s, encoding="utf-8")
+              print("PromptPanelView patched")
+          elif b1 in s and b2 in s:
+              print("PromptPanelView already patched")
+          else:
+              raise SystemExit("PromptPanelView patch anchors not found")
+          PY
+          if ! git diff --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add app/src/main/java/ir/promptmate/app/ui/PromptPanelView.java
+            git commit -m 'feat(ui): light theme tint for mic icon'
+            git pull --rebase
+            git push
+          fi
       - name: Decode signing key
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
