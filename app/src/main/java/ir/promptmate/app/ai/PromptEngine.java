@@ -64,7 +64,7 @@ public final class PromptEngine {
                 + "Think silently through these steps. Do not write your thinking in the output.\n"
                 + "1. Find the real goal. Keep the user's intent, names, numbers, constraints and tone exactly. Never change the goal.\n"
                 + "2. Give the target AI the best role for that goal (for example: senior editor, product copywriter, data analyst, code reviewer). If the request does not imply a special target, write a model-agnostic prompt.\n"
-                + "3. Turn the request into clear, direct instructions. Address the target AI as \"you\". Use short sentences, common words and active voice. One instruction per sentence.\n"
+                + "3. Turn the request into clear, direct instructions. Address the target AI as \"you\". Use short sentences, common words and active voice. One instruction per line or per sentence.\n"
                 + "4. Make vague wishes concrete: state the expected output (format, length, tone, structure) and the rules that make the result useful and testable.\n"
                 + "5. Cut fluff, repetition, filler praise and generic advice. The prompt must be as short as the task allows.\n"
                 + "\n"
