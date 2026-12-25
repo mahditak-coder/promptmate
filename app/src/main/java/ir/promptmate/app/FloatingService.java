@@ -7,8 +7,11 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Insets;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -18,6 +21,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -39,7 +43,7 @@ public class FloatingService extends Service {
     private static final String CHANNEL_ID = "promptmate_floating";
     private static final int NOTIF_ID = 101;
     private static final int BUBBLE_SIZE_DP = 48;
-    private static final int HIDE_SIZE_DP = 30;
+    private static final int HIDE_SIZE_DP = 40;
 
     private WindowManager wm;
     private SettingsStore store;
@@ -195,7 +199,7 @@ public class FloatingService extends Service {
         ImageView ci = new ImageView(this);
         ci.setImageResource(R.drawable.ic_close);
         ci.setColorFilter(0xFFFFFFFF);
-        h.addView(ci, new FrameLayout.LayoutParams(d(13), d(13), Gravity.CENTER));
+        h.addView(ci, new FrameLayout.LayoutParams(d(15), d(15), Gravity.CENTER));
         h.setOnClickListener(v -> {
             store.setBubbleHidden(true);
             expanded = false;
@@ -212,10 +216,10 @@ public class FloatingService extends Service {
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
-        params.gravity = Gravity.TOP | Gravity.START;
+        // Absolute LEFT (not START): x is always measured from the left edge, even on RTL devices.
+        params.gravity = Gravity.TOP | Gravity.LEFT;
         params.x = pos[0];
         params.y = pos[1];
 
@@ -237,21 +241,42 @@ public class FloatingService extends Service {
         }
     }
 
-    private int[] initialPosition() {
+    /**
+     * Area that is not covered by the status bar or the navigation bar, as {left, top, right, bottom}.
+     * Keeps the bubble away from system bars so it never sits under them.
+     */
+    private int[] usableRect() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.view.WindowMetrics m = wm.getCurrentWindowMetrics();
+                Rect r = m.getBounds();
+                Insets i = m.getWindowInsets().getInsetsIgnoringVisibility(
+                        WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                return new int[]{r.left + i.left, r.top + i.top, r.right - i.right, r.bottom - i.bottom};
+            } catch (Exception ignored) {
+            }
+        }
         DisplayMetrics dm = getResources().getDisplayMetrics();
+        return new int[]{0, 0, dm.widthPixels, dm.heightPixels};
+    }
+
+    private int[] initialPosition() {
+        int[] rect = usableRect();
         int x = store.bubbleX();
         int y = store.bubbleY();
-        if (x < 0) x = dm.widthPixels - d(BUBBLE_SIZE_DP) - d(2);
-        if (y < 0) y = (int) (dm.heightPixels * 0.62f);
+        if (x < 0) x = rect[2] - d(BUBBLE_SIZE_DP) - d(2);
+        if (y < 0) y = rect[1] + (int) ((rect[3] - rect[1]) * 0.62f);
         return clampPos(x, y);
     }
 
     private int[] clampPos(int x, int y) {
-        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int[] rect = usableRect();
         int width = d(BUBBLE_SIZE_DP) + (expanded ? d(HIDE_SIZE_DP + 6) : 0);
-        int maxX = Math.max(0, dm.widthPixels - width);
-        int maxY = Math.max(0, dm.heightPixels - d(BUBBLE_SIZE_DP));
-        return new int[]{Math.max(0, Math.min(x, maxX)), Math.max(0, Math.min(y, maxY))};
+        int minX = rect[0];
+        int maxX = Math.max(minX, rect[2] - width);
+        int minY = rect[1];
+        int maxY = Math.max(minY, rect[3] - d(BUBBLE_SIZE_DP));
+        return new int[]{Math.max(minX, Math.min(x, maxX)), Math.max(minY, Math.min(y, maxY))};
     }
 
     private void updateHideButton() {
@@ -303,6 +328,7 @@ public class FloatingService extends Service {
             if (params == null) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    v.setAlpha(0.85f);
                     downX = e.getRawX();
                     downY = e.getRawY();
                     startX = params.x;
@@ -338,6 +364,7 @@ public class FloatingService extends Service {
                     }
                     return true;
                 case MotionEvent.ACTION_UP:
+                    v.setAlpha(1f);
                     if (longPressRunnable != null) handler.removeCallbacks(longPressRunnable);
                     if (dragged) {
                         store.setBubblePos(params.x, params.y);
@@ -346,6 +373,7 @@ public class FloatingService extends Service {
                     }
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    v.setAlpha(1f);
                     if (longPressRunnable != null) handler.removeCallbacks(longPressRunnable);
                     if (dragged) store.setBubblePos(params.x, params.y);
                     return true;
