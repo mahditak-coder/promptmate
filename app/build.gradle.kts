@@ -10,16 +10,23 @@ android {
         applicationId = "ir.promptmate.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.1.0"
     }
 
+    // Signing: CI or a local build can supply its own private key through environment
+    // variables (SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD,
+    // SIGNING_KEYSTORE_PATH). Without them the personal self-install key in keys/ is used.
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("keys/promptmate.jks")
-            storePassword = "promptmate"
-            keyAlias = "promptmate"
-            keyPassword = "promptmate"
+            val path = System.getenv("SIGNING_KEYSTORE_PATH")
+            val storePass = System.getenv("SIGNING_STORE_PASSWORD")
+            val alias = System.getenv("SIGNING_KEY_ALIAS")
+            val keyPass = System.getenv("SIGNING_KEY_PASSWORD")
+            storeFile = rootProject.file(if (!path.isNullOrEmpty()) path else "keys/promptmate.jks")
+            storePassword = if (!storePass.isNullOrEmpty()) storePass else "promptmate"
+            keyAlias = if (!alias.isNullOrEmpty()) alias else "promptmate"
+            keyPassword = if (!keyPass.isNullOrEmpty()) keyPass else "promptmate"
         }
     }
 
