@@ -1,4 +1,4 @@
-# گزارش تست نسخه 1.1.0
+# گزارش تست نسخه 1.1.1
 
 تاریخ اجرا: 2026-12-25 (UTC). محیط: ماشین لینوکس بدون گوشی اندروید و بدون شبیه‌ساز (`/dev/kvm` موجود نیست)، JDK 17، Gradle 8.9، Android SDK Platform 34 و Build-Tools 34.0.0.
 
@@ -11,11 +11,11 @@ gradle --no-daemon --console=plain testDebugUnitTest
 gradle --no-daemon --console=plain testReleaseUnitTest assembleRelease
 ```
 
-نتیجه: **۶۷ تست، ۶۷ پاس، ۰ خطا** در هر دو حالت debug و release (خروجی XML: `app/build/test-results/`).
+نتیجه: **۷۰ تست، ۷۰ پاس، ۰ خطا** در هر دو حالت debug و release (خروجی XML: `app/build/test-results/`).
 
 | کلاس تست | تعداد | چه چیزی را تأیید می‌کند |
 |---|---|---|
-| `AiClientTest` | ۱۶ | قالب درخواست OpenAI، خواندن پاسخ (رشته و آرایه part)، برچسب رایگان فقط از `pricing`، خطاهای 401/403/429/400/پاسخ خراب، شبکه، تست اتصال با و بدون endpoint مدل‌ها، الحاق URL، تلاش دوباره بدون temperature و تلاش‌نکردن برای خطاهای دیگر |
+| `AiClientTest` | ۱۹ | قالب درخواست OpenAI، خواندن پاسخ (رشته و آرایه part)، برچسب رایگان فقط از `pricing`، خطاهای 401/403/429/400/پاسخ خراب، شبکه، تست اتصال با و بدون endpoint مدل‌ها، الحاق URL، تلاش دوباره بدون temperature و تلاش‌نکردن برای خطاهای دیگر، تلاش دوباره بدون `max_tokens` وقتی پاسخ خالی با `finish_reason=length` است و پیام روشن اگر باز هم خالی بود |
 | `PromptEngineTest` | ۸ | زبان پیش‌فرض/انگلیسی/خودکار، سطح جزئیات و `maxTokens`، قواعد کیفیت، پیام کاربر و جواب‌های شفاف‌ساز، پاک‌سازی خروجی و حفظ محتوای واقعی |
 | `ClarificationTest` | ۵ | خواندن JSON سؤال‌ها، تحمل code fence و کلیدهای جایگزین، سقف سؤال/گزینه، حذف سؤال بی‌گزینه/تکراری، ادامه بدون سؤال در پاسخ خراب |
 | `IntentAnalyzerTest` | ۶ | تشخیص ۹ نوع کار در فارسی و انگلیسی، تقدم ممیزی بر کد، تصمیم سؤال فقط برای درخواست مبهم، شمارش کلمه و دلیل تصمیم |
@@ -26,7 +26,7 @@ gradle --no-daemon --console=plain testReleaseUnitTest assembleRelease
 | `CancelAndTransportTest` | ۵ | لغو پیش از شروع، لغو دوباره بدون خطا، رد `http://` غیرمحلی با پیام https، رد طرح‌های غیر http، باز ماندن `http://127.0.0.1` برای تست محلی |
 | `QualityCorpusTest` | ۴ | ۳۲ نمونه واقعی در ۹ دسته: تطابق نوع کار و تصمیم سؤال، وجود راهنمای نوع کار، رسیدن عین متن درخواست و واقعیت‌های آن به مدل، لو نرفتن پروفایل نامرتبط، سهم درخواست‌های تک‌فراخوانی (≥۲۰) و مبهم (≥۳) |
 
-تعداد تست‌های 1.0.2 برابر ۲۹ بود؛ ۳۸ تست جدید اضافه شد.
+تعداد تست‌های 1.0.2 برابر ۲۹ بود؛ در 1.1.0 سی‌وهشت تست اضافه شد و در 1.1.1 سه تست.
 
 ### محدودیت این تست‌ها
 - `AiClientTest` و `CancelAndTransportTest` با سرور ماک محلی کار می‌کنند، نه با ارائه‌دهنده واقعی.
@@ -37,11 +37,11 @@ gradle --no-daemon --console=plain testReleaseUnitTest assembleRelease
 
 | مورد | مقدار |
 |---|---|
-| فایل محلی | `dist/PromptMate-v1.1.0.apk` |
-| حجم | ۷۰,۶۶۴ بایت (حدود ۶۹ کیلوبایت) |
-| sha256 | `0bc48df259dbea86527c682eefd94abf42d667ebf26437c6b2c6fd86af64fe48` |
+| فایل محلی | `dist/PromptMate-v1.1.1.apk` |
+| حجم | ۷۱,۴۲۸ بایت (حدود ۷۰ کیلوبایت) |
+| sha256 | `73e1bf5697537ec0bc83f3046d9cb86eebae7422e07f4ab34d2b88f1ebf3ca32` |
 | `package` | `ir.promptmate.app` |
-| `versionCode` / `versionName` | `4` / `1.1.0` |
+| `versionCode` / `versionName` | `5` / `1.1.1` |
 | `minSdk` / `targetSdk` | `26` / `34` |
 | امضا | معتبر (`apksigner verify`)، `CN=PromptMate Personal, O=Personal, C=IR`، گواهی SHA-256 `6c135c49c85d88394bd5057e58dfd1a8784c0f90d561ac1a9950800e732e1378` — همان گواهی نسخه 1.0.2، پس نصب به‌روزرسانی روی نسخه قبلی ممکن است |
 | R8/Shrink | فعال (release)؛ بیلد موفق |
