@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - '.github/**'
       - 'README.md'
+      - 'CHANGELOG.md'
+      - 'docs/**'
       - 'dist/**'
       - '*.md'
   workflow_dispatch:
@@ -34,24 +36,35 @@ jobs:
           unzip -q /tmp/gradle.zip -d /opt/gradle
           echo "/opt/gradle/gradle-8.9/bin" >> $GITHUB_PATH
       - name: Decode signing key
-        run: base64 -d keys/promptmate.jks.b64 > keys/promptmate.jks
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_B64" ]; then
+            echo "$SIGNING_KEYSTORE_B64" | base64 -d > keys/promptmate.jks
+          else
+            base64 -d keys/promptmate.jks.b64 > keys/promptmate.jks
+          fi
       - name: Unit tests and release build
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: gradle --no-daemon --console=plain testReleaseUnitTest assembleRelease
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.0.2.apk
-      - name: Upload APK to release v1.0.2
+          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.1.0.apk
+      - name: Upload APK to release v1.1.0
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.0.2 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.0.2 --repo "${{ github.repository }}" --title "PromptMate v1.0.2" --notes "نسخه 1.0.2: سؤال‌های شفاف‌ساز با گزینه پیش از ساخت پرامپت."
-          gh release upload v1.0.2 dist/PromptMate-v1.0.2.apk --clobber --repo "${{ github.repository }}"
+          gh release view v1.1.0 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.1.0 --repo "${{ github.repository }}" --title "PromptMate v1.1.0" --notes "نسخه 1.1.0: موتور پرامپت نوع‌آگاه، کنترل کیفیت با یک اصلاح خودکار، پروفایل شخصی، لغو عملیات، تاریخچه جستجوپذیر با موردعلاقه‌ها و اصلاحات امنیتی/شناور."
+          gh release upload v1.1.0 dist/PromptMate-v1.1.0.apk --clobber --repo "${{ github.repository }}"
       - name: Commit APK to dist
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add dist/PromptMate-v1.0.2.apk
-          git commit -m 'build: add signed APK v1.0.2' || true
+          git add dist/PromptMate-v1.1.0.apk
+          git commit -m 'build: add signed APK v1.1.0' || true
           git pull --rebase
           git push
