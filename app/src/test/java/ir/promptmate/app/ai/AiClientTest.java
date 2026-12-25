@@ -367,10 +367,59 @@ public class AiClientTest {
     }
 
     @Test
+    public void chat_emptyReplyBecauseOfLength_isRetriedWithoutTokenCap() throws Exception {
+        // Reasoning models (for example SubQ Savant) share one output allowance between the
+        // reasoning and the answer. When the cap is used up first, the server answers 200 with
+        // content = null, finish_reason = "length" and an encrypted reasoning field.
+        server.queue("/v1/chat/completions", 200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"reasoning\":\"rt1.enc\"},\"finish_reason\":\"length\"}]}");
+        server.route("/v1/chat/completions", 200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"پرامپت نهایی\"},\"finish_reason\":\"stop\"}]}");
+
+        String out = AiClient.chat(custom(), "k", "subq-savant-1.4", "SYS", "USER", 0.4, 1300);
+        assertEquals("پرامپت نهایی", out);
+        assertEquals(2, server.bodies.size());
+        JSONObject first = new JSONObject(server.bodies.get(0));
+        JSONObject second = new JSONObject(server.bodies.get(1));
+        assertEquals(1300, first.getInt("max_tokens"));
+        assertTrue("retry must not send max_tokens", !second.has("max_tokens"));
+        assertEquals(0.4, second.getDouble("temperature"), 0.0001);
+        assertEquals("subq-savant-1.4", second.getString("model"));
+        assertEquals(first.getJSONArray("messages").toString(), second.getJSONArray("messages").toString());
+    }
+
+    @Test
+    public void chat_emptyReplyWithoutLengthFinish_isNotRetried() throws Exception {
+        server.route("/v1/chat/completions", 200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":\"stop\"}]}");
+        try {
+            AiClient.chat(custom(), "k", "m", "s", "u", 0.4, 100);
+            fail("expected AiException");
+        } catch (AiException e) {
+            assertTrue(e.userMessage().contains("پاسخ خالی"));
+        }
+        assertEquals(1, server.bodies.size());
+    }
+
+    @Test
+    public void chat_stillEmptyAfterCapRetry_showsLengthMessage() throws Exception {
+        server.route("/v1/chat/completions", 200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null},\"finish_reason\":\"length\"}]}");
+        try {
+            AiClient.chat(custom(), "k", "subq-savant-1.4", "s", "u", 0.4, 1300);
+            fail("expected AiException");
+        } catch (AiException e) {
+            assertTrue(e.userMessage().contains("سقف طول پاسخ"));
+        }
+        assertEquals(2, server.bodies.size());
+        assertTrue("retry must not send max_tokens", !new JSONObject(server.bodies.get(1)).has("max_tokens"));
+    }
+
+    @Test
     public void urlJoining_handlesSlashesAndAbsolutePaths() {
         assertEquals("https://a.com/v1/chat/completions", Provider.joinUrl("https://a.com/v1/", "/chat/completions"));
         assertEquals("https://a.com/v1/chat/completions", Provider.joinUrl("https://a.com/v1", "chat/completions"));
-        assertEquals("https://other.com/v1", Provider.joinUrl("https://a.com/v1", "https://other.com/v1"));
+        assertEquals("https://other.com/x", Provider.joinUrl("https://a.com/v1", "https://other.com/x"));
         assertEquals(Provider.OPENROUTER_BASE + "/models", Provider.openRouter().modelsUrl());
         assertEquals(Provider.OPENROUTER_BASE + "/chat/completions", Provider.openRouter().chatUrl());
     }
