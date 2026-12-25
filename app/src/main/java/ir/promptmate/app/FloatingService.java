@@ -39,6 +39,13 @@ public class FloatingService extends Service {
     public static final String ACTION_STOP = "ir.promptmate.app.action.STOP";
     public static final String ACTION_HIDE_BUBBLE = "ir.promptmate.app.action.HIDE_BUBBLE";
     public static final String ACTION_SHOW_BUBBLE = "ir.promptmate.app.action.SHOW_BUBBLE";
+    /** Takes the bubble off the screen while a PromptMate screen is in front; the setting is kept. */
+    public static final String ACTION_SUSPEND = "ir.promptmate.app.action.SUSPEND_BUBBLE";
+    /** Puts the bubble back after PromptMate leaves the front. */
+    public static final String ACTION_RESUME = "ir.promptmate.app.action.RESUME_BUBBLE";
+
+    private static volatile boolean running = false;
+    private static volatile boolean appVisible = false;
 
     private static final String CHANNEL_ID = "promptmate_floating";
     private static final int NOTIF_ID = 101;
@@ -60,9 +67,20 @@ public class FloatingService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        running = true;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         store = new SettingsStore(this);
         createChannel();
+    }
+
+    /** True while the floating service is alive in this process. */
+    public static boolean isRunning() {
+        return running;
+    }
+
+    /** Called by the Application when a PromptMate screen comes to the front or leaves it. */
+    public static void setAppVisible(boolean visible) {
+        appVisible = visible;
     }
 
     @Override
@@ -90,6 +108,10 @@ public class FloatingService extends Service {
             store.setBubbleHidden(false);
             showBubble();
             updateNotification();
+        } else if (ACTION_SUSPEND.equals(action)) {
+            removeBubble();
+        } else if (ACTION_RESUME.equals(action)) {
+            if (store.bubbleEnabled() && !store.bubbleHidden()) showBubble();
         } else {
             // Restarted by the system.
             if (store.bubbleEnabled() && !store.bubbleHidden()) {
@@ -164,6 +186,7 @@ public class FloatingService extends Service {
     }
 
     private void showBubble() {
+        if (appVisible) return;
         if (container != null) {
             updateHideButton();
             return;
@@ -399,6 +422,7 @@ public class FloatingService extends Service {
 
     @Override
     public void onDestroy() {
+        running = false;
         removeBubble();
         foreground = false;
         super.onDestroy();
