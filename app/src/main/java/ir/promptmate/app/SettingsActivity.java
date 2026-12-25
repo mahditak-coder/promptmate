@@ -137,6 +137,10 @@ public class SettingsActivity extends Activity {
                 store.detail(),
                 store::setDetail), withTop(dp(10)));
 
+        // --------------------------------------------------------- profile
+        sectionTitle("پروفایل شخصی");
+        content.addView(profileCard(), withTop(dp(10)));
+
         // ---------------------------------------------------- floating icon
         sectionTitle("آیکون شناور");
         content.addView(floatingCard(), withTop(dp(10)));
@@ -171,7 +175,7 @@ public class SettingsActivity extends Activity {
         priv.addView(note, withTop(dp(12)));
         content.addView(priv, withTop(dp(10)));
 
-        TextView about = Ui.text(this, "PromptMate نسخه 1.0.2 — ابزار شخصی، بدون حساب کاربری و بدون سرور", 11.5f, Ui.HINT, false);
+        TextView about = Ui.text(this, "PromptMate نسخه 1.1.0 — ابزار شخصی، بدون حساب کاربری و بدون سرور", 11.5f, Ui.HINT, false);
         about.setGravity(android.view.Gravity.CENTER);
         content.addView(about, withTop(dp(20)));
     }
@@ -272,6 +276,28 @@ public class SettingsActivity extends Activity {
             row.addView(tv, lp);
         }
         return row;
+    }
+
+    private View profileCard() {
+        LinearLayout card = Ui.card(this);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        ir.promptmate.app.ai.PromptProfile p = store.profile();
+        boolean empty = p.isEmpty();
+        TextView status = Ui.text(this, empty
+                        ? "پروفایل خالی است؛ فقط تنظیمات عمومی بالا استفاده می‌شوند."
+                        : "پروفایل ذخیره شده است. فقط بخش‌های مرتبط با هر درخواست به مدل فرستاده می‌شوند.",
+                12.5f, empty ? Ui.MUTED : Ui.OK, false);
+        status.setLineSpacing(0, 1.3f);
+        card.addView(status, Ui.lpMatchWrap());
+
+        TextView open = Ui.button(this, empty ? "ساخت پروفایل شخصی" : "ویرایش پروفایل", 1);
+        open.setOnClickListener(v -> startActivity(new Intent(this, ProfileActivity.class)));
+        card.addView(open, withTop(dp(10)));
+
+        TextView hint = Ui.text(this, "سبک نگارش، سطح فنی، قواعد ثابت، ترجیح منابع و برنامه‌نویسی، برخورد با ابهام و یادداشت پروژه‌ها. همه اختیاری است و اطلاعات حساس را نباید در آن نوشت.", 12, Ui.HINT, false);
+        hint.setLineSpacing(0, 1.3f);
+        card.addView(hint, withTop(dp(8)));
+        return card;
     }
 
     private View floatingCard() {
