@@ -60,8 +60,7 @@ public class ProviderActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        Ui.lightSystemBars(getWindow(), Ui.BG);
         store = new SettingsStore(this);
         vault = new SecretVault(this);
 
@@ -514,7 +513,7 @@ public class ProviderActivity extends Activity {
                 name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 titleRow.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
                 if (m.id.equals(selectedId)) {
-                    titleRow.addView(Ui.badge(ProviderActivity.this, "انتخاب‌شده", 0x337C5CFF, 0xFFC9BEFF));
+                    titleRow.addView(Ui.badge(ProviderActivity.this, "انتخاب‌شده", Ui.ACCENT_SOFT, Ui.ACCENT_TEXT));
                 }
                 row.addView(titleRow, Ui.lpMatchWrap());
 
