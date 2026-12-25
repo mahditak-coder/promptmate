@@ -22,6 +22,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,6 +30,7 @@ import java.util.concurrent.Executors;
 import ir.promptmate.app.R;
 import ir.promptmate.app.ai.AiClient;
 import ir.promptmate.app.ai.AiException;
+import ir.promptmate.app.ai.Clarification;
 import ir.promptmate.app.ai.PromptEngine;
 import ir.promptmate.app.ai.Provider;
 import ir.promptmate.app.data.SettingsStore;
@@ -78,9 +80,20 @@ public class PromptPanelView extends LinearLayout {
     private TextView errorText;
     private TextView settingsLink;
     private ProgressBar progress;
+    private TextView progressLabel;
+    private LinearLayout clarifyBox;
+    private LinearLayout clarifyQuestions;
+    private TextView clarifyToggle;
 
     private String detail;
+    private boolean clarifyOn;
     private boolean busy = false;
+    private List<Clarification.Question> pendingQuestions;
+    private String[] selectedOption;
+    private List<TextView[]> clarifyOptionViews;
+    private List<String[]> clarifyOptionValues;
+    private List<Clarification.Answer> lastAnswers;
+    private String lastAnswersRequest;
 
     private SpeechRecognizer recognizer;
     private boolean listening = false;
@@ -94,6 +107,7 @@ public class PromptPanelView extends LinearLayout {
         this.store = new SettingsStore(ctx);
         this.vault = new SecretVault(ctx);
         this.detail = store.detail();
+        this.clarifyOn = store.clarify();
         setOrientation(VERTICAL);
         setLayoutDirection(LAYOUT_DIRECTION_RTL);
         buildUi();
@@ -194,7 +208,23 @@ public class PromptPanelView extends LinearLayout {
         addDetailChip(detailRow, PromptEngine.DETAIL_DETAILED, "مفصل");
         inputCard.addView(detailRow, Ui.lpMatchWrap());
 
+        // Clarifying questions toggle: on by default, short questions with options.
+        LinearLayout clarifyRow = Ui.row(ctx);
+        clarifyRow.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        clarifyRow.setPadding(d(14), 0, d(12), d(10));
+        clarifyToggle = Ui.seg(ctx, "سؤال شفاف‌ساز", clarifyOn);
+        clarifyToggle.setOnClickListener(v -> toggleClarify());
+        clarifyRow.addView(clarifyToggle);
+        TextView clarifyHint = Ui.text(ctx, "چند سؤال کوتاه با گزینه، برای پرامپت دقیق‌تر", 11, Ui.HINT, false);
+        LinearLayout.LayoutParams chlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        chlp.setMarginStart(d(8));
+        clarifyRow.addView(clarifyHint, chlp);
+        inputCard.addView(clarifyRow, Ui.lpMatchWrap());
+
         addView(inputCard, Ui.lpMatchWrap());
+
+        clarifyBox = buildClarifyBox();
+        addView(clarifyBox, Ui.lpTop(d(12)));
 
         // Error box
         errorBox = new LinearLayout(ctx);
@@ -228,9 +258,9 @@ public class PromptPanelView extends LinearLayout {
         progress.setIndeterminate(true);
         progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Ui.ACCENT));
         progressBox.addView(progress, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, d(4)));
-        TextView pl = Ui.text(ctx, "در حال ساخت پرامپت…", 12, Ui.MUTED, false);
-        pl.setPadding(0, d(8), 0, 0);
-        progressBox.addView(pl, Ui.lpMatchWrap());
+        progressLabel = Ui.text(ctx, "در حال ساخت پرامپت…", 12, Ui.MUTED, false);
+        progressLabel.setPadding(0, d(8), 0, 0);
+        progressBox.addView(progressLabel, Ui.lpMatchWrap());
         addView(progressBox, Ui.lpTop(d(14)));
 
         // Result card
@@ -289,7 +319,7 @@ public class PromptPanelView extends LinearLayout {
         row2.setLayoutDirection(LAYOUT_DIRECTION_RTL);
         regenBtn = Ui.button(ctx, "تولید مجدد", 1);
         regenBtn.setTextSize(13.5f);
-        regenBtn.setOnClickListener(v -> build());
+        regenBtn.setOnClickListener(v -> regen());
         TextView editBtn = Ui.button(ctx, "ویرایش درخواست", 1);
         editBtn.setTextSize(13.5f);
         editBtn.setOnClickListener(v -> backToInput());
@@ -324,6 +354,158 @@ public class PromptPanelView extends LinearLayout {
         }
     }
 
+    // ---------------------------------------------------- clarifying questions
+
+    private void toggleClarify() {
+        clarifyOn = !clarifyOn;
+        store.setClarify(clarifyOn);
+        Ui.styleSeg(clarifyToggle, clarifyOn, ctx);
+        if (!clarifyOn) hideClarify();
+    }
+
+    private LinearLayout buildClarifyBox() {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(VERTICAL);
+        box.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        box.setBackground(Ui.outlined(Ui.SURFACE, Ui.STROKE, ctx, 26));
+        int p = d(14);
+        box.setPadding(p, p, p, p);
+        box.setVisibility(GONE);
+
+        box.addView(Ui.text(ctx, "چند سؤال کوتاه", 15, Ui.TEXT, true), Ui.lpMatchWrap());
+        TextView sub = Ui.text(ctx, "برای پرامپت دقیق‌تر و خاص‌تر. یک گزینه را بزن؛ اگر جوابی نداری «خودت تصمیم بگیر» را انتخاب کن.", 12, Ui.MUTED, false);
+        sub.setLineSpacing(0, 1.3f);
+        LinearLayout.LayoutParams slp = Ui.lpMatchWrap();
+        slp.topMargin = d(4);
+        box.addView(sub, slp);
+
+        clarifyQuestions = new LinearLayout(ctx);
+        clarifyQuestions.setOrientation(VERTICAL);
+        clarifyQuestions.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        LinearLayout.LayoutParams qlp = Ui.lpMatchWrap();
+        qlp.topMargin = d(10);
+        box.addView(clarifyQuestions, qlp);
+
+        LinearLayout actions = Ui.row(ctx);
+        actions.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+        TextView go = Ui.button(ctx, "ساخت پرامپت", 0);
+        go.setTextSize(14.5f);
+        go.setOnClickListener(v -> submitClarify());
+        TextView skip = Ui.button(ctx, "بدون پاسخ", 1);
+        skip.setTextSize(14f);
+        skip.setOnClickListener(v -> skipClarify());
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.3f);
+        LinearLayout.LayoutParams sklp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        sklp.setMarginStart(d(8));
+        actions.addView(go, glp);
+        actions.addView(skip, sklp);
+        LinearLayout.LayoutParams alp = Ui.lpMatchWrap();
+        alp.topMargin = d(12);
+        box.addView(actions, alp);
+        return box;
+    }
+
+    private void showClarify(Clarification c) {
+        clarifyQuestions.removeAllViews();
+        clarifyOptionViews = new ArrayList<>();
+        clarifyOptionValues = new ArrayList<>();
+        selectedOption = new String[c.questions.size()];
+        for (int i = 0; i < c.questions.size(); i++) {
+            final int qi = i;
+            Clarification.Question q = c.questions.get(i);
+            TextView qt = Ui.text(ctx, q.text, 14, Ui.TEXT, true);
+            qt.setLineSpacing(0, 1.3f);
+            LinearLayout.LayoutParams qlp = Ui.lpMatchWrap();
+            qlp.topMargin = i == 0 ? 0 : d(14);
+            clarifyQuestions.addView(qt, qlp);
+
+            List<String> values = new ArrayList<>(q.options);
+            values.add(null); // "خودت تصمیم بگیر" = the user leaves this choice to the model
+            LinearLayout opts = new LinearLayout(ctx);
+            opts.setOrientation(VERTICAL);
+            opts.setLayoutDirection(LAYOUT_DIRECTION_RTL);
+            TextView[] views = new TextView[values.size()];
+            String[] vals = new String[values.size()];
+            for (int j = 0; j < values.size(); j++) {
+                final String val = values.get(j);
+                String label = val == null ? "خودت تصمیم بگیر" : val;
+                TextView opt = Ui.text(ctx, label, 13.5f, Ui.TEXT, false);
+                opt.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+                opt.setPadding(d(12), d(11), d(12), d(11));
+                opt.setLineSpacing(0, 1.2f);
+                opt.setClickable(true);
+                opt.setFocusable(true);
+                styleOption(opt, false);
+                opt.setOnClickListener(v -> selectOption(qi, val));
+                LinearLayout.LayoutParams olp = Ui.lpMatchWrap();
+                olp.topMargin = d(6);
+                opts.addView(opt, olp);
+                views[j] = opt;
+                vals[j] = val;
+            }
+            clarifyOptionViews.add(views);
+            clarifyOptionValues.add(vals);
+            LinearLayout.LayoutParams blp = Ui.lpMatchWrap();
+            blp.topMargin = d(8);
+            clarifyQuestions.addView(opts, blp);
+        }
+        clarifyBox.setVisibility(VISIBLE);
+        resultBox.setVisibility(GONE);
+    }
+
+    private void selectOption(int qi, String val) {
+        if (selectedOption == null || qi >= selectedOption.length) return;
+        selectedOption[qi] = val;
+        TextView[] views = clarifyOptionViews.get(qi);
+        String[] vals = clarifyOptionValues.get(qi);
+        for (int j = 0; j < views.length; j++) {
+            boolean selected = vals[j] == null ? val == null : vals[j].equals(val);
+            styleOption(views[j], selected);
+        }
+    }
+
+    private void styleOption(TextView tv, boolean selected) {
+        tv.setBackground(Ui.ripple(selected
+                ? Ui.outlined(Ui.ACCENT_SOFT, Ui.ACCENT, ctx, 14)
+                : Ui.outlined(Ui.SURFACE2, Ui.STROKE, ctx, 14)));
+        tv.setTextColor(selected ? Ui.ACCENT_TEXT : Ui.TEXT);
+        tv.setTypeface(Typeface.create("sans-serif", selected ? Typeface.BOLD : Typeface.NORMAL));
+    }
+
+    private void hideClarify() {
+        pendingQuestions = null;
+        selectedOption = null;
+        if (clarifyBox != null) clarifyBox.setVisibility(GONE);
+    }
+
+    private void submitClarify() {
+        if (busy) return;
+        String req = input.getText().toString().trim();
+        if (req.isEmpty()) {
+            host.onToast("اول خواسته‌ات را بنویس.");
+            return;
+        }
+        List<Clarification.Answer> answers = new ArrayList<>();
+        if (pendingQuestions != null && selectedOption != null) {
+            for (int i = 0; i < pendingQuestions.size() && i < selectedOption.length; i++) {
+                if (selectedOption[i] != null) {
+                    answers.add(new Clarification.Answer(pendingQuestions.get(i).text, selectedOption[i]));
+                }
+            }
+        }
+        startFinal(req, answers);
+    }
+
+    private void skipClarify() {
+        if (busy) return;
+        String req = input.getText().toString().trim();
+        if (req.isEmpty()) {
+            host.onToast("اول خواسته‌ات را بنویس.");
+            return;
+        }
+        startFinal(req, new ArrayList<Clarification.Answer>());
+    }
+
     // ------------------------------------------------------------- public API
 
     public void refreshModelChip() {
@@ -334,6 +516,9 @@ public class PromptPanelView extends LinearLayout {
 
     public void loadHistory(String request, String prompt) {
         hideError();
+        hideClarify();
+        lastAnswers = null;
+        lastAnswersRequest = null;
         setBusy(false);
         if (request != null) {
             input.setText(request);
@@ -371,6 +556,7 @@ public class PromptPanelView extends LinearLayout {
 
     private void backToInput() {
         hideError();
+        hideClarify();
         resultBox.setVisibility(GONE);
         inputCard.setVisibility(VISIBLE);
         input.requestFocus();
@@ -387,7 +573,10 @@ public class PromptPanelView extends LinearLayout {
         micBtn.setEnabled(!b);
         micBtn.setAlpha(b ? 0.6f : 1f);
         progressBox.setVisibility(b ? VISIBLE : GONE);
-        if (b) resultBox.setVisibility(GONE);
+        if (b) {
+            resultBox.setVisibility(GONE);
+            if (progressLabel != null) progressLabel.setText("در حال ساخت پرامپت…");
+        }
     }
 
     private void hideError() {
@@ -410,6 +599,33 @@ public class PromptPanelView extends LinearLayout {
             input.requestFocus();
             return;
         }
+        hideClarify();
+        launch(req, null, clarifyOn);
+    }
+
+    /** Regenerates the prompt; reuses the answers that were already given for the same request. */
+    private void regen() {
+        if (busy) return;
+        String req = input.getText().toString().trim();
+        if (req.isEmpty()) {
+            host.onToast("اول خواسته‌ات را بنویس.");
+            input.requestFocus();
+            return;
+        }
+        if (lastAnswers != null && lastAnswersRequest != null && req.equals(lastAnswersRequest)) {
+            startFinal(req, lastAnswers);
+        } else {
+            build();
+        }
+    }
+
+    private void startFinal(String req, List<Clarification.Answer> answers) {
+        if (busy) return;
+        hideClarify();
+        launch(req, answers, false);
+    }
+
+    private void launch(final String req, final List<Clarification.Answer> answers, final boolean askClarify) {
         final Provider p = store.activeProvider();
         final String key = vault.getSecret(secretName(p.id));
         if (!Provider.KIND_CUSTOM.equals(p.kind) && key.isEmpty()) {
@@ -423,9 +639,6 @@ public class PromptPanelView extends LinearLayout {
         final String model = p.modelId.trim();
         final String lang = store.language();
         final String det = detail;
-        final String system = PromptEngine.systemPrompt(lang, det);
-        final String user = PromptEngine.userMessage(req, lang, det);
-        final int maxTokens = PromptEngine.maxTokens(det);
 
         hideError();
         setBusy(true);
@@ -433,36 +646,71 @@ public class PromptPanelView extends LinearLayout {
         Ui.hideKeyboard(this);
         stopListening(false);
 
-        exec.execute(() -> {
-            try {
-                String raw = AiClient.chat(p, key, model, system, user, PromptEngine.TEMPERATURE, maxTokens);
-                final String cleaned = PromptEngine.cleanOutput(raw);
-                if (cleaned.isEmpty()) {
-                    throw new AiException("پاسخ خالی از مدل دریافت شد. دوباره تلاش کنید یا مدل دیگری انتخاب کنید.");
-                }
-                main.post(() -> {
-                    if (isDetached()) return;
-                    setBusy(false);
-                    resultText.setText(cleaned);
-                    resultBox.setVisibility(VISIBLE);
-                    store.addHistory(req, cleaned, p.displayName() + " · " + p.kindLabel(), model);
-                    host.onPromptSaved();
-                });
-            } catch (final AiException e) {
-                main.post(() -> {
-                    if (isDetached()) return;
-                    setBusy(false);
-                    boolean cfg = e.httpCode == 401 || e.httpCode == 403 || e.httpCode == 404 || e.httpCode == 400;
-                    showError(e.userMessage(), cfg);
-                });
-            } catch (final Throwable t) {
-                main.post(() -> {
-                    if (isDetached()) return;
-                    setBusy(false);
-                    showError("خطای غیرمنتظره در ساخت پرامپت: " + String.valueOf(t.getMessage()), false);
-                });
-            }
+        exec.execute(() -> runBuild(p, key, model, req, lang, det, answers, askClarify));
+    }
+
+    private void postProgress(final String text) {
+        main.post(() -> {
+            if (!isDetached() && progressLabel != null) progressLabel.setText(text);
         });
+    }
+
+    private void runBuild(final Provider p, final String key, final String model, final String req,
+                          final String lang, final String det, final List<Clarification.Answer> answers,
+                          final boolean askClarify) {
+        try {
+            if (askClarify) {
+                postProgress("در حال بررسی درخواست…");
+                String rawQ = AiClient.chat(p, key, model,
+                        PromptEngine.clarifySystemPrompt(lang),
+                        PromptEngine.clarifyUserMessage(req, lang),
+                        PromptEngine.CLARIFY_TEMPERATURE, PromptEngine.CLARIFY_MAX_TOKENS);
+                final Clarification c = Clarification.parse(rawQ);
+                if (c.needMore()) {
+                    main.post(() -> {
+                        if (isDetached()) return;
+                        setBusy(false);
+                        pendingQuestions = c.questions;
+                        showClarify(c);
+                    });
+                    return;
+                }
+            }
+            final boolean useAnswers = answers != null && !answers.isEmpty();
+            postProgress("در حال ساخت پرامپت…");
+            String system = PromptEngine.systemPrompt(lang, det);
+            String user = useAnswers
+                    ? PromptEngine.userMessageWithAnswers(req, lang, det, answers)
+                    : PromptEngine.userMessage(req, lang, det);
+            String raw = AiClient.chat(p, key, model, system, user, PromptEngine.TEMPERATURE, PromptEngine.maxTokens(det));
+            final String cleaned = PromptEngine.cleanOutput(raw);
+            if (cleaned.isEmpty()) {
+                throw new AiException("پاسخ خالی از مدل دریافت شد. دوباره تلاش کنید یا مدل دیگری انتخاب کنید.");
+            }
+            main.post(() -> {
+                if (isDetached()) return;
+                setBusy(false);
+                lastAnswers = useAnswers ? answers : null;
+                lastAnswersRequest = useAnswers ? req : null;
+                resultText.setText(cleaned);
+                resultBox.setVisibility(VISIBLE);
+                store.addHistory(req, cleaned, p.displayName() + " · " + p.kindLabel(), model);
+                host.onPromptSaved();
+            });
+        } catch (final AiException e) {
+            main.post(() -> {
+                if (isDetached()) return;
+                setBusy(false);
+                boolean cfg = e.httpCode == 401 || e.httpCode == 403 || e.httpCode == 404 || e.httpCode == 400;
+                showError(e.userMessage(), cfg);
+            });
+        } catch (final Throwable t) {
+            main.post(() -> {
+                if (isDetached()) return;
+                setBusy(false);
+                showError("خطای غیرمنتظره در ساخت پرامپت: " + String.valueOf(t.getMessage()), false);
+            });
+        }
     }
 
     private boolean isDetached() {
