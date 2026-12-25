@@ -53,8 +53,7 @@ public class MainActivity extends Activity implements PromptPanelView.Host {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        Ui.lightSystemBars(getWindow(), Ui.BG);
         store = new SettingsStore(this);
 
         LinearLayout root = new LinearLayout(this);
@@ -125,6 +124,7 @@ public class MainActivity extends Activity implements PromptPanelView.Host {
 
         TextView settings = Ui.pill(this, "تنظیمات", false);
         settings.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_settings, 0, 0, 0);
+        settings.getCompoundDrawablesRelative()[0].setTint(Ui.TEXT);
         settings.setCompoundDrawablePadding(dp(6));
         settings.setPadding(dp(13), dp(9), dp(13), dp(9));
         settings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
