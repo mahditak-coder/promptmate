@@ -513,7 +513,7 @@ public class PromptPanelView extends LinearLayout {
             clarifyQuestions.addView(qt, qlp);
 
             List<String> values = new ArrayList<>(q.options);
-            values.add(null); // \"خودت تصمیم بگیر\" = the user leaves this choice to the model
+            values.add(null); // "خودت تصمیم بگیر" = the user leaves this choice to the model
             LinearLayout opts = new LinearLayout(ctx);
             opts.setOrientation(VERTICAL);
             opts.setLayoutDirection(LAYOUT_DIRECTION_RTL);
@@ -1070,7 +1070,7 @@ public class PromptPanelView extends LinearLayout {
                 if (error == 12 || error == 13) {
                     return "زبان فارسی برای تشخیص گفتار روی این دستگاه در دسترس نیست. بسته زبان را در تنظیمات گفتار Google نصب کنید یا متن را تایپ کنید.";
                 }
-                return "تشخیص گفتار ممکن نشد (" + error + "). متن را تایپ کنید.";
+                return "تشخیص گفتار ممکن نشد (" + error + ""). متن را تایپ کنید.";
         }
     }
 
