@@ -1,15 +1,6 @@
 name: Build APK
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '.github/**'
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'docs/**'
-      - 'dist/**'
-      - '*.md'
   workflow_dispatch:
 
 permissions:
@@ -53,19 +44,19 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.2.1.apk
-          (cd dist && sha256sum PromptMate-v1.2.1.apk > PromptMate-v1.2.1.apk.sha256 && cat PromptMate-v1.2.1.apk.sha256)
-      - name: Upload APK to release v1.2.1
+          cp app/build/outputs/apk/release/app-release.apk dist/PromptMate-v1.2.2.apk
+          (cd dist && sha256sum PromptMate-v1.2.2.apk > PromptMate-v1.2.2.apk.sha256 && cat PromptMate-v1.2.2.apk.sha256)
+      - name: Upload APK to release v1.2.2
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.2.1 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.2.1 --repo "${{ github.repository }}" --title "PromptMate v1.2.1" --notes "نسخه 1.2.1 — رفع باگ سؤال شفاف‌ساز: کلمه‌هایی مثل «سایت» و «ایمیل» که فقط نوع کار را می‌گویند دیگر «جزئیات مشخص» حساب نمی‌شوند؛ درخواست‌هایی مثل «سایت سه بعدی رایگان» حالا به مرحله سؤال می‌روند. بقیه تغییرات مثل 1.2.0 است."
-          gh release upload v1.2.1 dist/PromptMate-v1.2.1.apk dist/PromptMate-v1.2.1.apk.sha256 --clobber --repo "${{ github.repository }}"
+          gh release view v1.2.2 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.2.2 --repo "${{ github.repository }}" --title "PromptMate v1.2.2" --notes "نسخه 1.2.2 — رنگ‌بندی جدید روشن و کرم/کاغذی با اکسنت سبز آرام، آیکون برنامه و نوار وضعیت روشن. منطق برنامه مثل 1.2.1 است."
+          gh release upload v1.2.2 dist/PromptMate-v1.2.2.apk dist/PromptMate-v1.2.2.apk.sha256 --clobber --repo "${{ github.repository }}"
       - name: Commit APK to dist
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add dist/PromptMate-v1.2.1.apk dist/PromptMate-v1.2.1.apk.sha256
-          git commit -m 'build: add signed APK v1.2.1' || true
+          git add dist/PromptMate-v1.2.2.apk dist/PromptMate-v1.2.2.apk.sha256
+          git commit -m 'build: add signed APK v1.2.2' || true
           git pull --rebase
           git push
