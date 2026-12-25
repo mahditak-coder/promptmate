@@ -134,51 +134,91 @@ public final class AiClient {
         if (userPrompt == null || userPrompt.trim().isEmpty()) throw new AiException("متن درخواست خالی است.");
         if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
         String url = Provider.joinUrl(p.baseUrl, p.chatPath);
+        boolean withTemperature = true;
         Raw r = request("POST", url, p, apiKey,
-                chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, true), CHAT_READ_TIMEOUT_MS, cancel);
+                chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, withTemperature, true), CHAT_READ_TIMEOUT_MS, cancel);
         // Some models (for example reasoning models) only accept temperature = 1 and reject any other value
         // with HTTP 400. In that case send the same request again without the temperature field.
         if ((r.code == 400 || r.code == 422) && mentionsTemperature(r.body)) {
             if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
+            withTemperature = false;
             Raw retry = request("POST", url, p, apiKey,
-                    chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, false), CHAT_READ_TIMEOUT_MS, cancel);
+                    chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, withTemperature, true), CHAT_READ_TIMEOUT_MS, cancel);
             if (retry.code >= 200 && retry.code < 300) r = retry;
         }
         if (r.code < 200 || r.code >= 300) throw httpError(r, "ساخت پرامپت");
+        Answer a = parseAnswer(r.body, r.code);
+        // Reasoning models share one output allowance between the reasoning and the answer.
+        // When the allowance is used up before the answer starts, the server answers 200 with
+        // an empty content and finish_reason = "length". In that case send the same request once
+        // more without a token cap, so the provider's own default applies.
+        if (a.content.isEmpty() && "length".equalsIgnoreCase(a.finishReason)) {
+            if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
+            try {
+                Raw noCap = request("POST", url, p, apiKey,
+                        chatBody(m, systemPrompt, userPrompt, temperature, maxTokens, withTemperature, false), CHAT_READ_TIMEOUT_MS, cancel);
+                if (noCap.code >= 200 && noCap.code < 300) {
+                    Answer b = parseAnswer(noCap.body, noCap.code);
+                    if (!b.content.isEmpty()) return b.content;
+                }
+            } catch (AiException e) {
+                if (cancel != null && cancel.isCancelled()) throw new AiException("عملیات لغو شد.");
+                // Fall through to the readable error below.
+            }
+        }
+        if (a.content.isEmpty()) {
+            if ("length".equalsIgnoreCase(a.finishReason)) {
+                throw new AiException("مدل به سقف طول پاسخ رسید و متنی تولید نکرد. کمی بعد دوباره تلاش کنید یا سطح جزئیات را کوتاه‌تر کنید.");
+            }
+            throw new AiException("مدل پاسخ خالی برگرداند. مدل یا سطح جزئیات را تغییر دهید و دوباره تلاش کنید.");
+        }
+        return a.content;
+    }
+
+    private static final class Answer {
+        final String content;
+        final String finishReason;
+
+        Answer(String content, String finishReason) {
+            this.content = content == null ? "" : content;
+            this.finishReason = finishReason == null ? "" : finishReason;
+        }
+    }
+
+    /** Reads the answer text and the finish reason from a 2xx chat reply. */
+    private static Answer parseAnswer(String body, int httpCode) throws AiException {
         try {
-            JSONObject root = new JSONObject(r.body);
+            JSONObject root = new JSONObject(body);
             if (root.has("error") && !root.isNull("error")) {
-                throw new AiException("ارائه‌دهنده خطا برگرداند.", r.code, extractErrorMessage(r.body));
+                throw new AiException("ارائه‌دهنده خطا برگرداند.", httpCode, extractErrorMessage(body));
             }
             JSONArray choices = root.optJSONArray("choices");
             if (choices == null || choices.length() == 0) {
-                throw new AiException("پاسخ سرور شامل متن نبود.", r.code, snippet(r.body));
+                throw new AiException("پاسخ سرور شامل متن نبود.", httpCode, snippet(body));
             }
             JSONObject first = choices.optJSONObject(0);
-            if (first == null) throw new AiException("پاسخ سرور قابل خواندن نبود.");
+            if (first == null) throw new AiException("پاسخ سرور قابل خواندن نبود.", httpCode, snippet(body));
             JSONObject msg = first.optJSONObject("message");
             if (msg == null) msg = first;
             String content = readContent(msg.opt("content"));
             if (content == null || content.trim().isEmpty()) {
-                // Some reasoning models put text in "reasoning" or "text" only.
+                // Some reasoning models put text in "reasoning_content" or "text" only.
                 content = readContent(msg.opt("reasoning_content"));
             }
             if (content == null || content.trim().isEmpty()) {
                 content = readContent(msg.opt("text"));
             }
-            if (content == null || content.trim().isEmpty()) {
-                throw new AiException("مدل پاسخ خالی برگرداند. مدل یا سطح جزئیات را تغییر دهید و دوباره تلاش کنید.");
-            }
-            return content;
+            return new Answer(content, first.optString("finish_reason", ""));
         } catch (AiException e) {
             throw e;
         } catch (Exception e) {
-            throw new AiException("پاسخ سرور قابل خواندن نبود.", r.code, snippet(r.body));
+            throw new AiException("پاسخ سرور قابل خواندن نبود.", httpCode, snippet(body));
         }
     }
 
     private static String chatBody(String model, String systemPrompt, String userPrompt,
-                                   double temperature, int maxTokens, boolean withTemperature) throws AiException {
+                                   double temperature, int maxTokens, boolean withTemperature,
+                                   boolean withMaxTokens) throws AiException {
         JSONObject body = new JSONObject();
         try {
             body.put("model", model);
@@ -189,7 +229,7 @@ public final class AiClient {
             messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
             body.put("messages", messages);
             if (withTemperature) body.put("temperature", temperature);
-            body.put("max_tokens", maxTokens);
+            if (withMaxTokens) body.put("max_tokens", maxTokens);
             body.put("stream", false);
         } catch (Exception e) {
             throw new AiException("ساخت درخواست ممکن نشد.");
